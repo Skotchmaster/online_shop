@@ -1,0 +1,22 @@
+syntax = "proto3";
+
+package auth.v1;
+
+option go_package = "github.com/Skotchmaster/online_shop/pkg/authgrpc;authgrpc";
+
+service AuthInternal {
+  rpc RefreshTokens(RefreshTokensRequest) returns (RefreshTokensResponse);
+}
+
+message RefreshTokensRequest {
+  string refresh_token = 1;
+  string access_token = 2;
+}
+
+message RefreshTokensResponse {
+  string access_token = 1;
+  string refresh_token = 2;
+  int64 access_exp = 3;
+  int64 refresh_exp = 4;
+  bool is_admin = 5;
+}
