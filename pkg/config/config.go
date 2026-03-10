@@ -16,8 +16,10 @@ type Config struct {
 	JWTAccessSecret  []byte
 	JWTRefreshSecret []byte
 
-	AuthHTTPURL  string
-	AuthGRPCAddr string
+	AuthHTTPURL         string
+	AuthGRPCAddr        string
+	CatalogGRPCAddr     string
+	CatalogGRPCBindAddr string
 
 	KafkaBrokers []string
 }
@@ -26,15 +28,17 @@ func Load() Config {
 	return Config{
 		ServiceName: EnvDefault("SERVICE_NAME", ""),
 
-		ServerPort:  EnvIntDefault("SERVER_PORT", 8080),
+		ServerPort: EnvIntDefault("SERVER_PORT", 8080),
 
 		DatabaseURL: os.Getenv("DATABASE_URL"),
 
 		JWTAccessSecret:  []byte(os.Getenv("JWT_SECRET")),
 		JWTRefreshSecret: []byte(os.Getenv("JWT_REFRESH_SECRET")),
 
-		AuthHTTPURL:  os.Getenv("AUTH_URL"),
-		AuthGRPCAddr: os.Getenv("AUTH_GRPC_ADDR"),
+		AuthHTTPURL:         os.Getenv("AUTH_URL"),
+		AuthGRPCAddr:        os.Getenv("AUTH_GRPC_ADDR"),
+		CatalogGRPCAddr:     os.Getenv("CATALOG_GRPC_ADDR"),
+		CatalogGRPCBindAddr: EnvDefault("CATALOG_GRPC_BIND_ADDR", ":9091"),
 
 		KafkaBrokers: CSV(os.Getenv("KAFKA_BROKERS")),
 	}
@@ -56,7 +60,7 @@ func CSV(v string) []string {
 }
 
 func EnvDefault(key, def string) string {
-	if os.Getenv(key) != ""{
+	if os.Getenv(key) != "" {
 		return os.Getenv(key)
 	}
 	return def

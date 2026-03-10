@@ -18,21 +18,21 @@ type OrderHTTP struct {
 }
 
 func (h *OrderHTTP) GetID(c echo.Context) (uuid.UUID, error) {
-    v := c.Get("user_id")
-    s, ok := v.(string)
-    if !ok || s == "" {
-        return uuid.Nil, errors.New("unauthorized")
-    }
+	v := c.Get("user_id")
+	s, ok := v.(string)
+	if !ok || s == "" {
+		return uuid.Nil, errors.New("unauthorized")
+	}
 
-    userID, err := uuid.Parse(s)
-    if err != nil {
-        return uuid.Nil, errors.New("unauthorized")
-    }
-    
-    return userID, nil
+	userID, err := uuid.Parse(s)
+	if err != nil {
+		return uuid.Nil, errors.New("unauthorized")
+	}
+
+	return userID, nil
 }
 
-func(h *OrderHTTP) CreateOrder(c echo.Context) error {
+func (h *OrderHTTP) CreateOrder(c echo.Context) error {
 	ctx := c.Request().Context()
 	l := logging.FromContext(ctx).With("handler", "order.create_order")
 
@@ -54,17 +54,20 @@ func(h *OrderHTTP) CreateOrder(c echo.Context) error {
 		if errors.Is(err, service.ErrValidation) {
 			l.Warn("create_order_error", "status", 400, "reason", "invalid body", "error", err)
 			return echo.NewHTTPError(http.StatusBadRequest, "invalid body")
-		} else {
-			l.Warn("create_order_error", "status", 500, "reason", "internal error", "error", err)
-			return echo.NewHTTPError(http.StatusInternalServerError, "internal error")
 		}
+		if errors.Is(err, service.ErrConflict) {
+			l.Warn("create_order_error", "status", 409, "reason", "insufficient stock", "error", err)
+			return echo.NewHTTPError(http.StatusConflict, "insufficient stock")
+		}
+		l.Warn("create_order_error", "status", 500, "reason", "internal error", "error", err)
+		return echo.NewHTTPError(http.StatusInternalServerError, "internal error")
 	}
 
 	l.Info("create_order_success")
 	return c.JSON(http.StatusCreated, order)
 }
 
-func(h *OrderHTTP) GetOrders(c echo.Context) error {
+func (h *OrderHTTP) GetOrders(c echo.Context) error {
 	ctx := c.Request().Context()
 	l := logging.FromContext(ctx).With("handler", "order.get_orders")
 
@@ -75,11 +78,11 @@ func(h *OrderHTTP) GetOrders(c echo.Context) error {
 	}
 
 	page := util.ParseIntDefault(c.QueryParam("page"), 1)
-    size := util.ParseIntDefault(c.QueryParam("size"), util.DefaultPageSize)
+	size := util.ParseIntDefault(c.QueryParam("size"), util.DefaultPageSize)
 
-    offset, limit := util.Calculate(page, size)
+	offset, limit := util.Calculate(page, size)
 
-    orders, err := h.Svc.ListOrders(ctx, userID, limit, offset)
+	orders, err := h.Svc.ListOrders(ctx, userID, limit, offset)
 	if err != nil {
 		l.Error("get_orders_error", "status", 500, "reason", "internal server error", "error", err)
 		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
@@ -90,7 +93,7 @@ func(h *OrderHTTP) GetOrders(c echo.Context) error {
 
 }
 
-func(h *OrderHTTP) GetOrder(c echo.Context) error {
+func (h *OrderHTTP) GetOrder(c echo.Context) error {
 	ctx := c.Request().Context()
 	l := logging.FromContext(ctx).With("handler", "order.get_order")
 
@@ -105,23 +108,23 @@ func(h *OrderHTTP) GetOrder(c echo.Context) error {
 	if err != nil {
 		l.Warn("get_order_error", "status", 401, "reason", "unauthorized", "error", err)
 		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
-	}	
+	}
 
 	order, err := h.Svc.GetOrder(ctx, id, userID)
 	if err != nil {
-		if errors.Is(err, service.ErrNotFound){
+		if errors.Is(err, service.ErrNotFound) {
 			l.Error("get_order_error", "status", 404, "reason", "order not found", "error", err)
 			return echo.NewHTTPError(http.StatusNotFound, "order not found")
 		}
-			l.Error("get_order_error", "status", 500, "reason", "internal error", "error", err)
-			return echo.NewHTTPError(http.StatusInternalServerError, "internal error")
+		l.Error("get_order_error", "status", 500, "reason", "internal error", "error", err)
+		return echo.NewHTTPError(http.StatusInternalServerError, "internal error")
 	}
 
 	l.Info("get_order_success")
 	return c.JSON(http.StatusOK, order)
 }
 
-func(h *OrderHTTP) UpdateOrder(c echo.Context) error {
+func (h *OrderHTTP) UpdateOrder(c echo.Context) error {
 	ctx := c.Request().Context()
 	l := logging.FromContext(ctx).With("handler", "order.update_order")
 
@@ -174,7 +177,7 @@ func (h *OrderHTTP) CancelOrder(c echo.Context) error {
 	if err != nil {
 		l.Warn("cancel_order_error", "status", 401, "reason", "unauthorized", "error", err)
 		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
-	}	
+	}
 
 	order, err := h.Svc.CancelOrder(ctx, id, userID)
 	if err != nil {
@@ -184,14 +187,14 @@ func (h *OrderHTTP) CancelOrder(c echo.Context) error {
 		} else {
 			if errors.Is(err, service.ErrConflict) {
 				l.Error("cancel_order_error", "status", 409, "reason", "you can't cancel this order at this stage", "error", err)
-				return echo.NewHTTPError(http.StatusConflict, "you can't cancel this order at this stage")	
+				return echo.NewHTTPError(http.StatusConflict, "you can't cancel this order at this stage")
 			} else {
 				if errors.Is(err, service.ErrForbidden) {
 					l.Error("cancel_order_error", "status", 403, "reason", "you dont have enough rights to see this page", "error", err)
-					return echo.NewHTTPError(http.StatusForbidden, "you dont have enough rights to see this page")	
+					return echo.NewHTTPError(http.StatusForbidden, "you dont have enough rights to see this page")
 				}
 			}
-		} 
+		}
 		l.Error("cancel_order_error", "status", 500, "reason", "internal error", "error", err)
 		return echo.NewHTTPError(http.StatusInternalServerError, "internal error")
 	}

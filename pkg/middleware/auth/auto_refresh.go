@@ -1,23 +1,28 @@
 package middleware
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"time"
 
-	"github.com/Skotchmaster/online_shop/pkg/authclient"
+	"github.com/Skotchmaster/online_shop/pkg/authgrpc"
 	jwthelp "github.com/Skotchmaster/online_shop/pkg/jwt"
 	"github.com/Skotchmaster/online_shop/pkg/tokens"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/labstack/echo/v4"
 )
 
-type AutoRefreshMiddleware struct {
-	JWTSecret  []byte
-	AuthClient *authclient.Client
+type AuthTokenRefresher interface {
+	RefreshTokens(ctx context.Context, refreshToken, accessToken string) (*authgrpc.RefreshTokensResponse, error)
 }
 
-func NewAutoRefreshMiddleware(secret []byte, authClient *authclient.Client) *AutoRefreshMiddleware {
+type AutoRefreshMiddleware struct {
+	JWTSecret  []byte
+	AuthClient AuthTokenRefresher
+}
+
+func NewAutoRefreshMiddleware(secret []byte, authClient AuthTokenRefresher) *AutoRefreshMiddleware {
 	return &AutoRefreshMiddleware{
 		JWTSecret:  secret,
 		AuthClient: authClient,
@@ -54,7 +59,7 @@ func (m *AutoRefreshMiddleware) requireAuthWithValidator(next echo.HandlerFunc, 
 					return validationErr
 				}
 			}
-			
+
 			setUserContext(c, claims)
 			return next(c)
 		}
@@ -70,7 +75,8 @@ func (m *AutoRefreshMiddleware) requireAuthWithValidator(next echo.HandlerFunc, 
 			return echo.NewHTTPError(http.StatusUnauthorized, "refresh token missing")
 		}
 
-		ctx := c.Request().Context()
+		ctx, cancel := context.WithTimeout(c.Request().Context(), 2*time.Second)
+		defer cancel()
 		refreshResp, refErr := m.AuthClient.RefreshTokens(
 			ctx,
 			refreshCookie.Value,
@@ -106,7 +112,7 @@ func (m *AutoRefreshMiddleware) requireAuthWithValidator(next echo.HandlerFunc, 
 				return validationErr
 			}
 		}
-		
+
 		setUserContext(c, newClaims)
 
 		return next(c)

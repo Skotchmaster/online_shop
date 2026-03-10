@@ -5,10 +5,13 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/Skotchmaster/online_shop/pkg/cataloggrpc"
 	"github.com/Skotchmaster/online_shop/services/order/internal/models"
 	"github.com/Skotchmaster/online_shop/services/order/internal/repo"
 	"github.com/Skotchmaster/online_shop/services/order/internal/transport"
 	"github.com/google/uuid"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"gorm.io/gorm"
 )
 
@@ -17,6 +20,7 @@ var (
 	ErrForbidden  = errors.New("forbidden")  // 403
 	ErrNotFound   = errors.New("not found")  // 404
 	ErrConflict   = errors.New("conflict")   // 409
+	ErrInternal   = errors.New("internal")   // 500
 )
 
 func canTransition(from, to models.OrderStatus) bool {
@@ -39,7 +43,12 @@ func canTransition(from, to models.OrderStatus) bool {
 }
 
 type OrderService struct {
-	Repo *repo.GormRepo
+	Repo          *repo.GormRepo
+	CatalogClient CatalogProductReader
+}
+
+type CatalogProductReader interface {
+	GetProductsByIDs(ctx context.Context, productIDs []string) (*cataloggrpc.GetProductsByIDsResponse, error)
 }
 
 func (svc *OrderService) CreateOrder(ctx context.Context, req transport.CreateOrderRequest, userID uuid.UUID) (*models.Order, error) {
@@ -49,6 +58,7 @@ func (svc *OrderService) CreateOrder(ctx context.Context, req transport.CreateOr
 
 	var total int64
 	var items []models.OrderItem
+	productIDs := make([]string, 0, len(req.Items))
 
 	for i := range req.Items {
 		if req.Items[i].ProductID == uuid.Nil {
@@ -57,16 +67,51 @@ func (svc *OrderService) CreateOrder(ctx context.Context, req transport.CreateOr
 		if req.Items[i].Quantity <= 0 {
 			return nil, fmt.Errorf("%w: quantity must be > 0", ErrValidation)
 		}
-		if req.Items[i].UnitPrice < 0 {
-			return nil, fmt.Errorf("%w: price must be >= 0", ErrValidation)
+
+		productIDs = append(productIDs, req.Items[i].ProductID.String())
+	}
+
+	if svc.CatalogClient == nil {
+		return nil, fmt.Errorf("%w: catalog client not configured", ErrInternal)
+	}
+
+	productsResp, err := svc.CatalogClient.GetProductsByIDs(ctx, productIDs)
+	if err != nil {
+		if status.Code(err) == codes.InvalidArgument {
+			return nil, fmt.Errorf("%w: invalid product ids", ErrValidation)
+		}
+		return nil, fmt.Errorf("%w: catalog lookup failed", ErrInternal)
+	}
+
+	type catalogProduct struct {
+		price int64
+		count uint32
+	}
+
+	productByID := make(map[uuid.UUID]catalogProduct, len(productsResp.Products))
+	for _, product := range productsResp.Products {
+		productID, parseErr := uuid.Parse(product.ProductId)
+		if parseErr != nil {
+			return nil, fmt.Errorf("%w: catalog returned invalid product id", ErrInternal)
+		}
+		productByID[productID] = catalogProduct{price: product.Price, count: product.Count}
+	}
+
+	for i := range req.Items {
+		product, ok := productByID[req.Items[i].ProductID]
+		if !ok {
+			return nil, fmt.Errorf("%w: product not found", ErrValidation)
+		}
+		if req.Items[i].Quantity > int(product.count) {
+			return nil, fmt.Errorf("%w: insufficient stock", ErrConflict)
 		}
 
-		lineTotal := int64(req.Items[i].Quantity) * req.Items[i].UnitPrice
+		lineTotal := int64(req.Items[i].Quantity) * product.price
 
 		item := models.OrderItem{
 			ProductID: req.Items[i].ProductID,
 			Quantity:  req.Items[i].Quantity,
-			UnitPrice: req.Items[i].UnitPrice,
+			UnitPrice: product.price,
 			LineTotal: lineTotal,
 		}
 
@@ -107,7 +152,7 @@ func (svc *OrderService) UpdateOrder(ctx context.Context, id uuid.UUID, status m
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, ErrNotFound
-		} 
+		}
 		return nil, err
 	}
 

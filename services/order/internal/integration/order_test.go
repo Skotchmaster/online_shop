@@ -5,6 +5,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/Skotchmaster/online_shop/pkg/cataloggrpc"
 	"github.com/Skotchmaster/online_shop/services/order/internal/models"
 	"github.com/Skotchmaster/online_shop/services/order/internal/repo"
 	"github.com/Skotchmaster/online_shop/services/order/internal/service"
@@ -21,6 +22,20 @@ type integrationEnv struct {
 	svc *service.OrderService
 }
 
+type fakeCatalogClient struct {
+	products map[string]*cataloggrpc.ProductInfo
+}
+
+func (f *fakeCatalogClient) GetProductsByIDs(_ context.Context, productIDs []string) (*cataloggrpc.GetProductsByIDsResponse, error) {
+	resp := &cataloggrpc.GetProductsByIDsResponse{Products: make([]*cataloggrpc.ProductInfo, 0, len(productIDs))}
+	for _, id := range productIDs {
+		if p, ok := f.products[id]; ok {
+			resp.Products = append(resp.Products, p)
+		}
+	}
+	return resp, nil
+}
+
 func newIntegrationEnv(t *testing.T) *integrationEnv {
 	t.Helper()
 
@@ -33,9 +48,18 @@ func newIntegrationEnv(t *testing.T) *integrationEnv {
 	require.NoError(t, err)
 	require.NoError(t, db.AutoMigrate(&models.Order{}, &models.OrderItem{}))
 
+	productID1 := uuid.MustParse("11111111-1111-1111-1111-111111111111")
+	productID2 := uuid.MustParse("22222222-2222-2222-2222-222222222222")
+
 	env := &integrationEnv{
-		db:  db,
-		svc: &service.OrderService{Repo: &repo.GormRepo{DB: db}},
+		db: db,
+		svc: &service.OrderService{
+			Repo: &repo.GormRepo{DB: db},
+			CatalogClient: &fakeCatalogClient{products: map[string]*cataloggrpc.ProductInfo{
+				productID1.String(): {ProductId: productID1.String(), Price: 100, Count: 100},
+				productID2.String(): {ProductId: productID2.String(), Price: 50, Count: 100},
+			}},
+		},
 	}
 
 	t.Cleanup(func() {
@@ -59,8 +83,8 @@ func TestOrderService_CreateOrder_ListOrders_GetOrder(t *testing.T) {
 
 	created, err := env.svc.CreateOrder(ctx, transport.CreateOrderRequest{
 		Items: []transport.CreateOrderItem{
-			{ProductID: uuid.New(), Quantity: 2, UnitPrice: 100},
-			{ProductID: uuid.New(), Quantity: 1, UnitPrice: 50},
+			{ProductID: uuid.MustParse("11111111-1111-1111-1111-111111111111"), Quantity: 2},
+			{ProductID: uuid.MustParse("22222222-2222-2222-2222-222222222222"), Quantity: 1},
 		},
 	}, userID)
 	require.NoError(t, err)
@@ -86,7 +110,7 @@ func TestOrderService_UpdateOrder_TransitionsAndConflicts(t *testing.T) {
 	userID := uuid.New()
 
 	created, err := env.svc.CreateOrder(ctx, transport.CreateOrderRequest{
-		Items: []transport.CreateOrderItem{{ProductID: uuid.New(), Quantity: 1, UnitPrice: 100}},
+		Items: []transport.CreateOrderItem{{ProductID: uuid.MustParse("11111111-1111-1111-1111-111111111111"), Quantity: 1}},
 	}, userID)
 	require.NoError(t, err)
 
@@ -108,7 +132,7 @@ func TestOrderService_CancelOrder_ForbiddenAndSuccess(t *testing.T) {
 	otherUserID := uuid.New()
 
 	created, err := env.svc.CreateOrder(ctx, transport.CreateOrderRequest{
-		Items: []transport.CreateOrderItem{{ProductID: uuid.New(), Quantity: 1, UnitPrice: 100}},
+		Items: []transport.CreateOrderItem{{ProductID: uuid.MustParse("11111111-1111-1111-1111-111111111111"), Quantity: 1}},
 	}, ownerID)
 	require.NoError(t, err)
 
@@ -121,4 +145,29 @@ func TestOrderService_CancelOrder_ForbiddenAndSuccess(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, cancelled)
 	assert.Equal(t, models.OrderStatusCancelled, cancelled.Status)
+}
+
+func TestOrderService_CreateOrder_InsufficientStock(t *testing.T) {
+	env := newIntegrationEnv(t)
+	ctx := context.Background()
+	userID := uuid.New()
+
+	env.svc.CatalogClient = &fakeCatalogClient{products: map[string]*cataloggrpc.ProductInfo{
+		uuid.MustParse("11111111-1111-1111-1111-111111111111").String(): {
+			ProductId: "11111111-1111-1111-1111-111111111111",
+			Price:     100,
+			Count:     1,
+		},
+	}}
+
+	created, err := env.svc.CreateOrder(ctx, transport.CreateOrderRequest{
+		Items: []transport.CreateOrderItem{{
+			ProductID: uuid.MustParse("11111111-1111-1111-1111-111111111111"),
+			Quantity:  2,
+		}},
+	}, userID)
+
+	require.Error(t, err)
+	assert.Nil(t, created)
+	assert.ErrorIs(t, err, service.ErrConflict)
 }

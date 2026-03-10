@@ -11,7 +11,8 @@ func Load() ServiceConfig {
 
 	config.MustNonEmpty(cfg.DatabaseURL, "DATABASE_URL")
 	config.MustNonEmptyBytes(cfg.JWTAccessSecret, "JWT_SECRET")
-	config.MustNonEmpty(cfg.AuthHTTPURL, "AUTH_URL")
+	config.MustNonEmpty(cfg.AuthGRPCAddr, "AUTH_GRPC_ADDR")
+	config.MustNonEmpty(cfg.CatalogGRPCBindAddr, "CATALOG_GRPC_BIND_ADDR")
 
 	return ServiceConfig{Config: cfg}
 }

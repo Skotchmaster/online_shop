@@ -7,8 +7,8 @@ import (
 	"os"
 	"os/signal"
 	"time"
-	
-	"github.com/Skotchmaster/online_shop/pkg/authclient"
+
+	"github.com/Skotchmaster/online_shop/pkg/authgrpc"
 	"github.com/Skotchmaster/online_shop/services/cart/internal/config"
 	"github.com/Skotchmaster/online_shop/services/cart/internal/httpserver"
 	"github.com/Skotchmaster/online_shop/services/cart/internal/repo"
@@ -21,7 +21,6 @@ func main() {
 	cfg := config.Load()
 
 	e := echo.New()
-	
 
 	e.Server.ReadTimeout = 10 * time.Second
 	e.Server.WriteTimeout = 15 * time.Second
@@ -50,7 +49,11 @@ func main() {
 		Svc: cartService,
 	}
 
-	authClient := authclient.NewClient(cfg.AuthURL)
+	authClient, err := authgrpc.NewClient(cfg.AuthGRPCAddr)
+	if err != nil {
+		log.Fatalf("auth grpc client init error: %v", err)
+	}
+	defer authClient.Close()
 
 	httpserver.Register(e, &httpserver.Deps{
 		CartHandler: cartHandler,

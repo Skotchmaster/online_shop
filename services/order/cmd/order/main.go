@@ -14,7 +14,8 @@ import (
 	"github.com/labstack/echo/v4"
 	echomw "github.com/labstack/echo/v4/middleware"
 
-	"github.com/Skotchmaster/online_shop/pkg/authclient"
+	"github.com/Skotchmaster/online_shop/pkg/authgrpc"
+	"github.com/Skotchmaster/online_shop/pkg/cataloggrpc"
 	pkgdb "github.com/Skotchmaster/online_shop/pkg/db"
 	"github.com/Skotchmaster/online_shop/pkg/logging"
 	loggingmw "github.com/Skotchmaster/online_shop/pkg/middleware/logging"
@@ -43,8 +44,6 @@ func main() {
 	slog.SetDefault(logger)
 
 	repo := &repo.GormRepo{DB: db}
-	svc := &service.OrderService{Repo: repo}
-	handler := &httpserver.OrderHTTP{Svc: svc}
 
 	e := echo.New()
 	e.Use(echomw.Recover())
@@ -52,12 +51,25 @@ func main() {
 	e.Use(loggingmw.RequestLogger(logger))
 	e.Use(echomw.CORS())
 
-	authclient := authclient.NewClient(cfg.AuthHTTPURL)
+	authclient, err := authgrpc.NewClient(cfg.AuthGRPCAddr)
+	if err != nil {
+		log.Fatalf("auth grpc client init error: %v", err)
+	}
+	defer authclient.Close()
+
+	catalogClient, err := cataloggrpc.NewClient(cfg.CatalogGRPCAddr)
+	if err != nil {
+		log.Fatalf("catalog grpc client init error: %v", err)
+	}
+	defer catalogClient.Close()
+
+	svc := &service.OrderService{Repo: repo, CatalogClient: catalogClient}
+	handler := &httpserver.OrderHTTP{Svc: svc}
 
 	httpserver.Register(e, &httpserver.Deps{
 		OrderHandler: handler,
-		JWTSecret:      cfg.JWTAccessSecret,
-		AuthClient:     authclient,
+		JWTSecret:    cfg.JWTAccessSecret,
+		AuthClient:   authclient,
 	})
 
 	srv := &http.Server{

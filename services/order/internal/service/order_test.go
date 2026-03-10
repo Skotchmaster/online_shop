@@ -2,8 +2,10 @@ package service
 
 import (
 	"context"
+	"errors"
 	"testing"
 
+	"github.com/Skotchmaster/online_shop/pkg/cataloggrpc"
 	"github.com/Skotchmaster/online_shop/services/order/internal/models"
 	"github.com/Skotchmaster/online_shop/services/order/internal/repo"
 	"github.com/Skotchmaster/online_shop/services/order/internal/transport"
@@ -12,8 +14,31 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type fakeCatalogClient struct {
+	products map[string]*cataloggrpc.ProductInfo
+	err      error
+}
+
+func (f *fakeCatalogClient) GetProductsByIDs(_ context.Context, productIDs []string) (*cataloggrpc.GetProductsByIDsResponse, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+
+	resp := &cataloggrpc.GetProductsByIDsResponse{Products: make([]*cataloggrpc.ProductInfo, 0, len(productIDs))}
+	for _, id := range productIDs {
+		if p, ok := f.products[id]; ok {
+			resp.Products = append(resp.Products, p)
+		}
+	}
+
+	return resp, nil
+}
+
 func newTestOrderService() *OrderService {
-	return &OrderService{Repo: &repo.GormRepo{}}
+	return &OrderService{
+		Repo:          &repo.GormRepo{},
+		CatalogClient: &fakeCatalogClient{products: map[string]*cataloggrpc.ProductInfo{}},
+	}
 }
 
 func TestCanTransition(t *testing.T) {
@@ -58,19 +83,19 @@ func TestOrderService_CreateOrder_Validation(t *testing.T) {
 		{
 			name: "nil product id",
 			req: transport.CreateOrderRequest{Items: []transport.CreateOrderItem{
-				{ProductID: uuid.Nil, Quantity: 1, UnitPrice: 100},
+				{ProductID: uuid.Nil, Quantity: 1},
 			}},
 		},
 		{
 			name: "non positive quantity",
 			req: transport.CreateOrderRequest{Items: []transport.CreateOrderItem{
-				{ProductID: uuid.New(), Quantity: 0, UnitPrice: 100},
+				{ProductID: uuid.New(), Quantity: 0},
 			}},
 		},
 		{
-			name: "negative price",
+			name: "product not found in catalog",
 			req: transport.CreateOrderRequest{Items: []transport.CreateOrderItem{
-				{ProductID: uuid.New(), Quantity: 1, UnitPrice: -10},
+				{ProductID: uuid.New(), Quantity: 1},
 			}},
 		},
 	}
@@ -86,4 +111,43 @@ func TestOrderService_CreateOrder_Validation(t *testing.T) {
 			assert.ErrorIs(t, err, ErrValidation)
 		})
 	}
+}
+
+func TestOrderService_CreateOrder_CatalogError(t *testing.T) {
+	t.Parallel()
+
+	svc := &OrderService{
+		Repo:          &repo.GormRepo{},
+		CatalogClient: &fakeCatalogClient{err: errors.New("catalog unavailable")},
+	}
+
+	order, err := svc.CreateOrder(context.Background(), transport.CreateOrderRequest{Items: []transport.CreateOrderItem{{
+		ProductID: uuid.New(),
+		Quantity:  1,
+	}}}, uuid.New())
+
+	require.Error(t, err)
+	assert.Nil(t, order)
+	assert.ErrorIs(t, err, ErrInternal)
+}
+
+func TestOrderService_CreateOrder_InsufficientStock(t *testing.T) {
+	t.Parallel()
+
+	productID := uuid.New()
+	svc := &OrderService{
+		Repo: &repo.GormRepo{},
+		CatalogClient: &fakeCatalogClient{products: map[string]*cataloggrpc.ProductInfo{
+			productID.String(): {ProductId: productID.String(), Price: 100, Count: 1},
+		}},
+	}
+
+	order, err := svc.CreateOrder(context.Background(), transport.CreateOrderRequest{Items: []transport.CreateOrderItem{{
+		ProductID: productID,
+		Quantity:  2,
+	}}}, uuid.New())
+
+	require.Error(t, err)
+	assert.Nil(t, order)
+	assert.ErrorIs(t, err, ErrConflict)
 }
