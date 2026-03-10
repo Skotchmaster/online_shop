@@ -13,8 +13,8 @@ import (
 )
 
 type Config struct {
-	AuthURL       string
-	JWTSecret     []byte
+	AuthGRPCAddr string
+	JWTSecret    []byte
 }
 
 func must(v string, name string) string {
@@ -26,8 +26,8 @@ func must(v string, name string) string {
 
 func Load() *Config {
 	cfg := &Config{
-		AuthURL:    must(os.Getenv("AUTH_URL"), "AUTH_URL"),
-		JWTSecret:  []byte(must(os.Getenv("JWT_SECRET"), "JWT_SECRET")),
+		AuthGRPCAddr: must(os.Getenv("AUTH_GRPC_ADDR"), "AUTH_GRPC_ADDR"),
+		JWTSecret:    []byte(must(os.Getenv("JWT_SECRET"), "JWT_SECRET")),
 	}
 	return cfg
 }

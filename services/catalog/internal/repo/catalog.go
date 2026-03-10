@@ -10,6 +10,19 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+func (r *GormRepo) GetProductsByIDs(ctx context.Context, ids []uuid.UUID) ([]models.Product, error) {
+	if len(ids) == 0 {
+		return []models.Product{}, nil
+	}
+
+	items := make([]models.Product, 0, len(ids))
+	if err := r.DB.WithContext(ctx).Where("id IN ?", ids).Find(&items).Error; err != nil {
+		return nil, err
+	}
+
+	return items, nil
+}
+
 func (r *GormRepo) GetProduct(ctx context.Context, id uuid.UUID) (*models.Product, error) {
 	product := models.Product{}
 	if err := r.DB.WithContext(ctx).Where("ID=?", id).First(&product).Error; err != nil {
@@ -18,9 +31,9 @@ func (r *GormRepo) GetProduct(ctx context.Context, id uuid.UUID) (*models.Produc
 	return &product, nil
 }
 
-func(r *GormRepo) GetProducts(ctx context.Context, offset, limit int) (int64, *[]models.Product, error) {
+func (r *GormRepo) GetProducts(ctx context.Context, offset, limit int) (int64, *[]models.Product, error) {
 	var total int64
-	if err := r.DB.WithContext(ctx).Model(models.Product{}).Count(&total).Error; err != nil{
+	if err := r.DB.WithContext(ctx).Model(models.Product{}).Count(&total).Error; err != nil {
 		return 0, nil, err
 	}
 
@@ -32,14 +45,14 @@ func(r *GormRepo) GetProducts(ctx context.Context, offset, limit int) (int64, *[
 	return total, &items, nil
 }
 
-func(r *GormRepo) CreateProduct(ctx context.Context, prod *models.Product) (*models.Product, error) {
+func (r *GormRepo) CreateProduct(ctx context.Context, prod *models.Product) (*models.Product, error) {
 	if err := r.DB.WithContext(ctx).Create(prod).Error; err != nil {
 		return nil, err
 	}
 	return prod, nil
 }
 
-func(r *GormRepo) PatchProduct(ctx context.Context, req transport.PatchProductRequest, id uuid.UUID) (*models.Product, error) {
+func (r *GormRepo) PatchProduct(ctx context.Context, req transport.PatchProductRequest, id uuid.UUID) (*models.Product, error) {
 	var prod models.Product
 	if err := r.DB.WithContext(ctx).First(&prod, id).Error; err != nil {
 		return nil, err
@@ -65,9 +78,9 @@ func(r *GormRepo) PatchProduct(ctx context.Context, req transport.PatchProductRe
 	return &prod, nil
 }
 
-func(r *GormRepo) DeleteProduct(ctx context.Context, id uuid.UUID) error {
+func (r *GormRepo) DeleteProduct(ctx context.Context, id uuid.UUID) error {
 	res := r.DB.WithContext(ctx).Delete(&models.Product{}, id)
-	
+
 	if res.Error != nil {
 		return res.Error
 	}
@@ -95,7 +108,7 @@ func (r *GormRepo) SearchProducts(ctx context.Context, q string, offset, limit i
 	if totalFTS > 0 {
 		items := make([]models.Product, 0, limit)
 		orderExpr := clause.Expr{
-			SQL:  "ts_rank_cd(search_vector, "+ftsQuerySQL+") DESC",
+			SQL:  "ts_rank_cd(search_vector, " + ftsQuerySQL + ") DESC",
 			Vars: []any{q, q},
 		}
 

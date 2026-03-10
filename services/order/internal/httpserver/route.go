@@ -3,15 +3,15 @@ package httpserver
 import (
 	"net/http"
 
-	"github.com/Skotchmaster/online_shop/pkg/authclient"
+	"github.com/Skotchmaster/online_shop/pkg/authgrpc"
 	middleware "github.com/Skotchmaster/online_shop/pkg/middleware/auth"
 	"github.com/labstack/echo/v4"
 )
 
 type Deps struct {
 	OrderHandler *OrderHTTP
-	JWTSecret      []byte
-	AuthClient     *authclient.Client
+	JWTSecret    []byte
+	AuthClient   *authgrpc.Client
 }
 
 func Register(e *echo.Echo, d *Deps) {

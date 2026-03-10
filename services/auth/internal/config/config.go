@@ -13,9 +13,10 @@ import (
 )
 
 type Config struct {
-	AuthURL       string
-	JWTSecret     []byte
-	RefreshSecret []byte
+	AuthURL          string
+	AuthGRPCBindAddr string
+	JWTSecret        []byte
+	RefreshSecret    []byte
 }
 
 func must(v string, name string) string {
@@ -27,11 +28,19 @@ func must(v string, name string) string {
 
 func Load() *Config {
 	cfg := &Config{
-		AuthURL:    must(os.Getenv("AUTH_URL"), "AUTH_URL"),
-		JWTSecret:  []byte(must(os.Getenv("JWT_SECRET"), "JWT_SECRET")),
-		RefreshSecret:  []byte(must(os.Getenv("REFRESH_SECRET"), "REFRESH_SECRET")),
+		AuthURL:          must(os.Getenv("AUTH_URL"), "AUTH_URL"),
+		AuthGRPCBindAddr: defaultValue(os.Getenv("AUTH_GRPC_BIND_ADDR"), ":9090"),
+		JWTSecret:        []byte(must(os.Getenv("JWT_SECRET"), "JWT_SECRET")),
+		RefreshSecret:    []byte(must(os.Getenv("REFRESH_SECRET"), "REFRESH_SECRET")),
 	}
 	return cfg
+}
+
+func defaultValue(v, def string) string {
+	if v == "" {
+		return def
+	}
+	return v
 }
 
 func configurePool(sqlDB *sql.DB) {
