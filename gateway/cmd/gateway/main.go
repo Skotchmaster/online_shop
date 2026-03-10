@@ -31,7 +31,6 @@ func main() {
 		CartURL:    cfg.CartURL,
 		OrderURL:   cfg.OrderURL,
 		CSRFConfig: csrf,
-		JWTSecret:  cfg.JWTSecret,
 	}); err != nil {
 		log.Fatal(err)
 	}

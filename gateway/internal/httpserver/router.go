@@ -14,8 +14,6 @@ type Deps struct {
 	CatalogURL string
 	OrderURL   string
 	CSRFConfig csrf.Config
-
-	JWTSecret []byte
 }
 
 func Register(e *echo.Echo, d *Deps) error {
@@ -52,7 +50,6 @@ func Register(e *echo.Echo, d *Deps) error {
 	e.Match([]string{http.MethodGet}, "/api/v1/catalog/*", catalogProxy)
 
 	api := e.Group("/api/v1")
-	api.Use(middleware.Middleware(d.JWTSecret))
 
 	api.Match([]string{http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete}, "/catalog", catalogProxy)
 	api.Match([]string{http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete}, "/catalog/*", catalogProxy)
