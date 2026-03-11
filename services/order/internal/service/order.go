@@ -43,13 +43,22 @@ func canTransition(from, to models.OrderStatus) bool {
 }
 
 type OrderService struct {
-	Repo          *repo.GormRepo
+	Repo          OrderRepository
 	CatalogClient CatalogProductReader
+}
+
+type OrderRepository interface {
+	CreateOrder(ctx context.Context, order *models.Order) (*models.Order, error)
+	ListOrders(ctx context.Context, userID uuid.UUID, limit, offset int) ([]models.Order, error)
+	GetOrder(ctx context.Context, id uuid.UUID) (*models.Order, error)
+	UpdateOrder(ctx context.Context, id uuid.UUID, prev models.OrderStatus, curr models.OrderStatus) (*models.Order, error)
+	CancelOrder(ctx context.Context, id uuid.UUID, status models.OrderStatus) (*models.Order, error)
 }
 
 type CatalogProductReader interface {
 	GetProductsByIDs(ctx context.Context, productIDs []string) (*cataloggrpc.GetProductsByIDsResponse, error)
 	DecrementStock(ctx context.Context, items []*cataloggrpc.StockItem) (*cataloggrpc.DecrementStockResponse, error)
+	IncrementStock(ctx context.Context, items []*cataloggrpc.StockItem) (*cataloggrpc.IncrementStockResponse, error)
 }
 
 func (svc *OrderService) CreateOrder(ctx context.Context, req transport.CreateOrderRequest, userID uuid.UUID) (*models.Order, error) {
@@ -147,7 +156,15 @@ func (svc *OrderService) CreateOrder(ctx context.Context, req transport.CreateOr
 		Items:  items,
 	}
 
-	return svc.Repo.CreateOrder(ctx, order)
+	created, err := svc.Repo.CreateOrder(ctx, order)
+	if err != nil {
+		if _, restoreErr := svc.CatalogClient.IncrementStock(ctx, decrementItems); restoreErr != nil {
+			return nil, fmt.Errorf("%w: order create failed and stock restore failed", ErrInternal)
+		}
+		return nil, err
+	}
+
+	return created, nil
 }
 
 func (svc *OrderService) ListOrders(ctx context.Context, userID uuid.UUID, limit, offset int) ([]models.Order, error) {
@@ -223,6 +240,18 @@ func (svc *OrderService) CancelOrder(ctx context.Context, id uuid.UUID, userID u
 			return nil, ErrNotFound
 		}
 		return nil, err
+	}
+
+	restoreItems := make([]*cataloggrpc.StockItem, 0, len(updated.Items))
+	for _, item := range updated.Items {
+		restoreItems = append(restoreItems, &cataloggrpc.StockItem{
+			ProductId: item.ProductID.String(),
+			Quantity:  uint32(item.Quantity),
+		})
+	}
+
+	if _, err := svc.CatalogClient.IncrementStock(ctx, restoreItems); err != nil {
+		return nil, fmt.Errorf("%w: order cancelled but stock restore failed", ErrInternal)
 	}
 
 	return updated, err

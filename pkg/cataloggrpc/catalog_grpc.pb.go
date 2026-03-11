@@ -21,6 +21,7 @@ const _ = grpc.SupportPackageIsVersion9
 const (
 	CatalogInternal_GetProductsByIDs_FullMethodName = "/catalog.v1.CatalogInternal/GetProductsByIDs"
 	CatalogInternal_DecrementStock_FullMethodName   = "/catalog.v1.CatalogInternal/DecrementStock"
+	CatalogInternal_IncrementStock_FullMethodName   = "/catalog.v1.CatalogInternal/IncrementStock"
 )
 
 // CatalogInternalClient is the client API for CatalogInternal service.
@@ -29,6 +30,7 @@ const (
 type CatalogInternalClient interface {
 	GetProductsByIDs(ctx context.Context, in *GetProductsByIDsRequest, opts ...grpc.CallOption) (*GetProductsByIDsResponse, error)
 	DecrementStock(ctx context.Context, in *DecrementStockRequest, opts ...grpc.CallOption) (*DecrementStockResponse, error)
+	IncrementStock(ctx context.Context, in *IncrementStockRequest, opts ...grpc.CallOption) (*IncrementStockResponse, error)
 }
 
 type catalogInternalClient struct {
@@ -59,12 +61,23 @@ func (c *catalogInternalClient) DecrementStock(ctx context.Context, in *Decremen
 	return out, nil
 }
 
+func (c *catalogInternalClient) IncrementStock(ctx context.Context, in *IncrementStockRequest, opts ...grpc.CallOption) (*IncrementStockResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(IncrementStockResponse)
+	err := c.cc.Invoke(ctx, CatalogInternal_IncrementStock_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // CatalogInternalServer is the server API for CatalogInternal service.
 // All implementations must embed UnimplementedCatalogInternalServer
 // for forward compatibility.
 type CatalogInternalServer interface {
 	GetProductsByIDs(context.Context, *GetProductsByIDsRequest) (*GetProductsByIDsResponse, error)
 	DecrementStock(context.Context, *DecrementStockRequest) (*DecrementStockResponse, error)
+	IncrementStock(context.Context, *IncrementStockRequest) (*IncrementStockResponse, error)
 	mustEmbedUnimplementedCatalogInternalServer()
 }
 
@@ -80,6 +93,9 @@ func (UnimplementedCatalogInternalServer) GetProductsByIDs(context.Context, *Get
 }
 func (UnimplementedCatalogInternalServer) DecrementStock(context.Context, *DecrementStockRequest) (*DecrementStockResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method DecrementStock not implemented")
+}
+func (UnimplementedCatalogInternalServer) IncrementStock(context.Context, *IncrementStockRequest) (*IncrementStockResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method IncrementStock not implemented")
 }
 func (UnimplementedCatalogInternalServer) mustEmbedUnimplementedCatalogInternalServer() {}
 func (UnimplementedCatalogInternalServer) testEmbeddedByValue()                         {}
@@ -138,6 +154,24 @@ func _CatalogInternal_DecrementStock_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _CatalogInternal_IncrementStock_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(IncrementStockRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CatalogInternalServer).IncrementStock(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CatalogInternal_IncrementStock_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CatalogInternalServer).IncrementStock(ctx, req.(*IncrementStockRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // CatalogInternal_ServiceDesc is the grpc.ServiceDesc for CatalogInternal service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -152,6 +186,10 @@ var CatalogInternal_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DecrementStock",
 			Handler:    _CatalogInternal_DecrementStock_Handler,
+		},
+		{
+			MethodName: "IncrementStock",
+			Handler:    _CatalogInternal_IncrementStock_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

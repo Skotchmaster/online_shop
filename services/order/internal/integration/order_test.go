@@ -53,6 +53,18 @@ func (f *fakeCatalogClient) DecrementStock(_ context.Context, items []*cataloggr
 	return &cataloggrpc.DecrementStockResponse{}, nil
 }
 
+func (f *fakeCatalogClient) IncrementStock(_ context.Context, items []*cataloggrpc.StockItem) (*cataloggrpc.IncrementStockResponse, error) {
+	for _, item := range items {
+		product, ok := f.products[item.ProductId]
+		if !ok {
+			return nil, status.Error(codes.NotFound, "product not found")
+		}
+		product.Count += item.Quantity
+	}
+
+	return &cataloggrpc.IncrementStockResponse{}, nil
+}
+
 func newIntegrationEnv(t *testing.T) *integrationEnv {
 	t.Helper()
 
@@ -162,6 +174,9 @@ func TestOrderService_CancelOrder_ForbiddenAndSuccess(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, cancelled)
 	assert.Equal(t, models.OrderStatusCancelled, cancelled.Status)
+
+	catalog := env.svc.CatalogClient.(*fakeCatalogClient)
+	assert.Equal(t, uint32(100), catalog.products["11111111-1111-1111-1111-111111111111"].Count)
 }
 
 func TestOrderService_CreateOrder_InsufficientStock(t *testing.T) {
