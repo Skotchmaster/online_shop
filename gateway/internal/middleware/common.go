@@ -9,7 +9,7 @@ func Common() []echo.MiddlewareFunc {
 	return []echo.MiddlewareFunc{
 		ecM.Recover(),
 		ecM.RequestID(),
-		ecM.Logger(),
+		ecM.RequestLogger(),
 		ecM.Secure(),
 	}
 }
