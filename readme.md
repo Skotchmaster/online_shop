@@ -22,46 +22,46 @@
 
 ## Что реализовано
 
-- аутентификация и сессии через JWT cookies (`accessToken` + `refreshToken`);
-- регистрация, login, refresh, logout;
-- роли пользователей (`user`, `admin`) и проверка прав доступа;
-- каталог товаров: список, карточка, поиск, admin CRUD;
-- корзина пользователя: просмотр, добавление товара, удаление позиции, полная очистка;
-- заказы: создание, просмотр, отмена пользователем, смена статуса администратором;
-- внутренние gRPC-интеграции: `cart -> auth`, `catalog -> auth`, `order -> auth`, `order -> catalog`;
-- при создании заказа `order` валидирует товары и списывает остатки через `catalog` по gRPC;
-- CSRF middleware для mutating-запросов на внешнем API;
-- unit и integration тесты для `auth`, `cart`, `catalog`, `order`;
+- аутентификация и сессии через JWT cookies (`accessToken` + `refreshToken`).
+- регистрация, login, refresh, logout.
+- роли пользователей (`user`, `admin`) и проверка прав доступа.
+- каталог товаров: список, карточка, поиск, admin CRUD.
+- корзина пользователя: просмотр, добавление товара, удаление позиции, полная очистка.
+- заказы: создание, просмотр, отмена пользователем, смена статуса администратором.
+- внутренние gRPC-интеграции: `cart -> auth`, `catalog -> auth`, `order -> auth`, `order -> catalog`.
+- при создании заказа `order` валидирует товары и списывает остатки через `catalog` по gRPC.
+- CSRF middleware для mutating-запросов на внешнем API.
+- unit и integration тесты для `auth`, `cart`, `catalog`, `order`.
 - локальный запуск всей инфраструктуры через `docker compose`.
 
 ## Технологии и стек
 
-- `Go 1.24.3` и `go.work` для мульти-модульного workspace;
-- `Echo` как HTTP-фреймворк для gateway и сервисов;
-- `gRPC` для внутренних синхронных вызовов между сервисами;
-- `PostgreSQL 16` с отдельной базой на каждый домен;
-- `GORM` для доступа к данным;
-- `Docker Compose` для локальной оркестрации сервисов, БД, миграций и тестового окружения;
-- `buf` для генерации gRPC-кода из `.proto` файлов;
+- `Go 1.24.3` и `go.work` для мульти-модульного workspace.
+- `Echo` как HTTP-фреймворк для gateway и сервисов.
+- `gRPC` для внутренних синхронных вызовов между сервисами.
+- `PostgreSQL 16` с отдельной базой на каждый домен.
+- `GORM` для доступа к данным.
+- `Docker Compose` для локальной оркестрации сервисов, БД, миграций и тестового окружения.
+- `buf` для генерации gRPC-кода из `.proto` файлов.
 - `GitHub Actions` для `go vet` и прогона тестов через compose.
 
 ## Архитектура
 
 Сервисы:
 
-- `gateway` - единая внешняя точка входа (`http://localhost:8080`), reverse proxy и применение общих middleware;
-- `services/auth` - регистрация, login, refresh/logout, хранение и ротация refresh-токенов, HTTP + внутренний gRPC;
-- `services/catalog` - товары, поиск, админские операции, внутренний gRPC для `order`;
-- `services/cart` - корзина пользователя;
-- `services/order` - создание и просмотр заказов, отмена, смена статусов;
+- `gateway` - единая внешняя точка входа (`http://localhost:8080`), reverse proxy и применение общих middleware.
+- `services/auth` - регистрация, login, refresh/logout, хранение и ротация refresh-токенов, HTTP + внутренний gRPC.
+- `services/catalog` - товары, поиск, админские операции, внутренний gRPC для `order`.
+- `services/cart` - корзина пользователя.
+- `services/order` - создание и просмотр заказов, отмена, смена статусов.
 - `pkg` - общий код: middleware, JWT, конфиг, логирование, DB helpers, gRPC clients/proto.
 
 Ключевые архитектурные решения:
 
-- каждый сервис работает только со своей БД;
-- внешнее API собрано в `gateway`, внутренние доменные зависимости вынесены в gRPC;
-- `auth` используется как инфраструктурный сервис для валидации/обновления сессии;
-- `catalog` и `order` связаны синхронно только в точке создания заказа и списания остатков;
+- каждый сервис работает только со своей БД.
+- внешнее API собрано в `gateway`, внутренние доменные зависимости вынесены в gRPC.
+- `auth` используется как инфраструктурный сервис для валидации/обновления сессии.
+- `catalog` и `order` связаны синхронно только в точке создания заказа и списания остатков.
 - миграции поднимаются как отдельные контейнеры и стартуют после готовности БД.
 
 Схема взаимодействия:
@@ -154,8 +154,8 @@ order   --gRPC--> catalog
 
 Требования:
 
-- `Docker` и `Docker Compose`;
-- свободный порт `8080`;
+- `Docker` и `Docker Compose`.
+- свободный порт `8080`.
 - для локального запуска тестов через compose дополнительных настроек не нужно, если используется `.env.example`.
 
 1. Скопировать переменные окружения:
@@ -198,20 +198,20 @@ docker compose run --rm tests
 
 Что делает контейнер `tests`:
 
-- поднимает отдельные test PostgreSQL базы для `auth`, `cart`, `catalog`, `order`;
-- запускает `go test -v -race -count=1` по всем сервисам;
+- поднимает отдельные test PostgreSQL базы для `auth`, `cart`, `catalog`, `order`.
+- запускает `go test -v -race -count=1` по всем сервисам.
 - использует переменные `*_TEST_DATABASE_URL` из `.env`.
 
 ## Конфигурация `.env`
 
-Проект использует один корневой `.env`. Ниже минимально важные переменные из `.env.example`:
+Проект использует один корневой `.env`.
 
 Назначение групп переменных:
 
-- JWT/refresh secrets - подпись access и refresh токенов;
-- `*_DATABASE_URL` - подключения сервисов к основным БД;
-- `*_TEST_DATABASE_URL` - подключения integration-тестов к отдельным test БД;
-- `*_INTERNAL_URL` - HTTP-адреса для gateway внутри docker network;
+- JWT/refresh secrets - подпись access и refresh токенов.
+- `*_DATABASE_URL` - подключения сервисов к основным БД.
+- `*_TEST_DATABASE_URL` - подключения integration-тестов к отдельным test БД.
+- `*_INTERNAL_URL` - HTTP-адреса для gateway внутри docker network.
 - `*_GRPC_ADDR` / `*_GRPC_BIND_ADDR` - внутренние gRPC-адреса для service-to-service вызовов.
 
 ## API (через gateway)
@@ -224,68 +224,69 @@ http://localhost:8080
 
 ### Auth
 
-- `POST /api/v1/auth/register` - регистрация пользователя;
-- `POST /api/v1/auth/login` - логин и выдача `accessToken`/`refreshToken` cookies;
-- `POST /api/v1/auth/refresh` - обновление токенов по refresh cookie;
+- `POST /api/v1/auth/register` - регистрация пользователя.
+- `POST /api/v1/auth/login` - логин и выдача `accessToken`/`refreshToken` cookies.
+- `POST /api/v1/auth/refresh` - обновление токенов по refresh cookie.
 - `POST /api/v1/auth/logout` - завершение текущей сессии.
 
 ### Catalog
 
-- `GET /api/v1/catalog/products` - список товаров с пагинацией;
-- `GET /api/v1/catalog/products/:id` - карточка товара;
-- `GET /api/v1/catalog/products/search?q=...&page=1&size=10` - поиск по товарам;
-- `POST /api/v1/catalog/products` - создание товара (`admin`);
-- `PATCH /api/v1/catalog/products/:id` - частичное обновление товара (`admin`);
+- `GET /api/v1/catalog/products` - список товаров с пагинацией.
+- `GET /api/v1/catalog/products/:id` - карточка товара.
+- `GET /api/v1/catalog/products/search?q=...&page=1&size=10` - поиск по товарам.
+- `POST /api/v1/catalog/products` - создание товара (`admin`).
+- `PATCH /api/v1/catalog/products/:id` - частичное обновление товара (`admin`).
 - `DELETE /api/v1/catalog/products/:id` - удаление товара (`admin`).
 
 ### Cart
 
-- `GET /api/v1/cart` - текущая корзина пользователя;
-- `POST /api/v1/cart` - добавить товар в корзину;
-- `DELETE /api/v1/cart/items` - удалить одну позицию из корзины;
+- `GET /api/v1/cart` - текущая корзина пользователя.
+- `POST /api/v1/cart` - добавить товар в корзину.
+- `DELETE /api/v1/cart/items` - удалить одну позицию из корзины.
 - `DELETE /api/v1/cart` - очистить корзину.
 
 ### Orders
 
-- `GET /api/v1/orders` - список заказов текущего пользователя;
-- `GET /api/v1/orders/:id` - детали заказа;
-- `POST /api/v1/orders` - создать заказ;
-- `POST /api/v1/orders/:id/cancel` - отменить заказ;
+- `GET /api/v1/orders` - список заказов текущего пользователя.
+- `GET /api/v1/orders/:id` - детали заказа.
+- `POST /api/v1/orders` - создать заказ.
+- `POST /api/v1/orders/:id/cancel` - отменить заказ.
 - `PATCH /api/v1/orders/:id` - изменить статус заказа (`admin`).
 
 ### Health
 
-- `GET /health/live` - liveness check;
+- `GET /health/live` - liveness check.
 - `GET /health/ready` - readiness check.
 
 ## Безопасность
 
 ### JWT и сессии
 
-- access token хранится в cookie `accessToken`;
-- refresh token хранится в cookie `refreshToken`;
-- refresh токены ротируются и хранятся в БД в хешированном виде;
+- access token хранится в cookie `accessToken`.
+- refresh token хранится в cookie `refreshToken`.
+- refresh токены ротируются и хранятся в БД в хешированном виде.
+- HTTP `refresh` обновляет cookies и возвращает технический ответ без токенов в body.
 - `auth` умеет обновлять пару токенов как по внешнему HTTP endpoint, так и через внутренний gRPC для сервисов.
 
 ### Роли и доступ
 
-- пользовательская роль определяется из claims;
-- admin-операции каталога и смена статусов заказов ограничены middleware;
+- пользовательская роль определяется из claims.
+- admin-операции каталога и смена статусов заказов ограничены middleware.
 - защищенные маршруты в `cart`, `catalog` и `order` используют auth middleware с auto-refresh.
 
 ### CSRF
 
-- CSRF включен на уровне `gateway`;
-- для mutating-запросов используется пара `XSRF-TOKEN` cookie + `X-CSRF-Token` header;
-- включена проверка same-origin;
+- CSRF включен на уровне `gateway`.
+- для mutating-запросов используется пара `XSRF-TOKEN` cookie + `X-CSRF-Token` header.
+- включена проверка same-origin.
 - login/register/refresh и health endpoints исключены из проверки через `SkipPaths`.
 
 Локальная проверка mutating-запросов через Postman:
 
-- сначала выполнить `GET` через `gateway`, чтобы получить cookie `XSRF-TOKEN`, например `GET /api/v1/catalog/products`;
-- для `POST`, `PATCH`, `PUT`, `DELETE` отправлять cookie `XSRF-TOKEN` обратно и дублировать его значение в header `X-CSRF-Token`;
-- для JSON-body указывать `Content-Type: application/json` и `Origin`;
-- для защищенных маршрутов сначала пройти `login`, далее access и refres токены автоматически будут подставляться в куки.
+- сначала выполнить `GET` через `gateway`, чтобы получить cookie `XSRF-TOKEN`, например `GET /api/v1/catalog/products`.
+- для `POST`, `PATCH`, `PUT`, `DELETE` отправлять cookie `XSRF-TOKEN` обратно и дублировать его значение в header `X-CSRF-Token`.
+- для JSON-body указывать `Content-Type: application/json`, а `Origin` передавать в клиентах, где он не выставляется автоматически.
+- для защищенных маршрутов сначала пройти `login`, далее access и refresh токены автоматически будут подставляться в куки.
 
 ## Надежность и производительность
 
@@ -293,20 +294,21 @@ http://localhost:8080
 
 Изоляция и масштабируемость:
 
-- домены вынесены в отдельные сервисы с собственными БД;
-- нагрузка и отказ одного домена меньше влияют на остальные;
+- домены вынесены в отдельные сервисы с собственными БД.
+- нагрузка и отказ одного домена меньше влияют на остальные.
 - gateway отделяет внешний API от внутренней сервисной топологии.
 
 Работа с БД:
 
-- сервисы инициализируют подключение с таймаутом и проверкой доступности БД;
-- используются отдельные миграции на каждый сервис;
+- сервисы инициализируют подключение с таймаутом и проверкой доступности БД.
+- каждая БД ограничивает макисмальное количество соедений и максимальное количество открытых соединений.
+- используются отдельные миграции на каждый сервис.
 - в каталоге добавлены индексы и FTS/TRGM поиск по товарам.
 
 HTTP/gRPC слой:
 
-- для HTTP-серверов настроены `ReadTimeout`, `WriteTimeout`, `ReadHeaderTimeout`;
-- внутренние взаимодействия сервисов вынесены в gRPC-клиенты;
+- для HTTP-серверов настроены `ReadTimeout`, `WriteTimeout`, `ReadHeaderTimeout`.
+- внутренние взаимодействия сервисов вынесены в gRPC-клиенты.
 - у PostgreSQL контейнеров есть `healthcheck`, а сервисы зависят от успешного запуска миграций.
 
 ## CI и качество разработки
@@ -315,11 +317,11 @@ HTTP/gRPC слой:
 
 Он делает две вещи:
 
-- запускает `go vet` отдельно для `gateway`, `pkg`, `services/auth`, `services/cart`, `services/catalog`, `services/order`;
+- запускает `go vet` отдельно для `gateway`, `pkg`, `services/auth`, `services/cart`, `services/catalog`, `services/order`.
 - запускает тесты через `docker compose --env-file .env.example run --rm tests`.
 
 ## Ограничения текущей версии
 
-- создание заказа и списание остатков между `order` и `catalog` пока не образуют распределенную транзакцию;
-- если `catalog` успешно уменьшит stock, а `order` после этого не сохранит заказ, остатки уже останутся уменьшенными;
-- это осознанный техдолг текущей версии; для production-ready решения здесь планирую добавить outbox-подход.
+- между `order` и `catalog` сейчас реализована простая best-effort компенсация остатков.
+- при ошибке сохранения заказа после `DecrementStock` сервис `order` пытается вызвать `IncrementStock`, и при отмене заказа также возвращает stock обратно.
+- это снижает риск рассинхронизации, но не дает строгих гарантий и все еще остается осознанным допущением текущей версии.
