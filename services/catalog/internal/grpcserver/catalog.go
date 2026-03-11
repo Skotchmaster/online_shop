@@ -2,6 +2,7 @@ package grpcserver
 
 import (
 	"context"
+	"errors"
 
 	"github.com/Skotchmaster/online_shop/pkg/cataloggrpc"
 	"github.com/Skotchmaster/online_shop/services/catalog/internal/repo"
@@ -44,4 +45,33 @@ func (s *CatalogInternal) GetProductsByIDs(ctx context.Context, req *cataloggrpc
 	}
 
 	return resp, nil
+}
+
+func (s *CatalogInternal) DecrementStock(ctx context.Context, req *cataloggrpc.DecrementStockRequest) (*cataloggrpc.DecrementStockResponse, error) {
+	if req == nil || len(req.Items) == 0 {
+		return nil, status.Error(codes.InvalidArgument, "items is required")
+	}
+
+	items := make(map[uuid.UUID]uint, len(req.Items))
+	for _, item := range req.Items {
+		if item == nil || item.ProductId == "" || item.Quantity == 0 {
+			return nil, status.Error(codes.InvalidArgument, "product_id and quantity are required")
+		}
+
+		productID, err := uuid.Parse(item.ProductId)
+		if err != nil {
+			return nil, status.Error(codes.InvalidArgument, "invalid product id")
+		}
+
+		items[productID] += uint(item.Quantity)
+	}
+
+	if err := s.Repo.DecrementStock(ctx, items); err != nil {
+		if errors.Is(err, repo.ErrInsufficientStock) {
+			return nil, status.Error(codes.FailedPrecondition, "insufficient stock")
+		}
+		return nil, status.Error(codes.Internal, "failed to decrement stock")
+	}
+
+	return &cataloggrpc.DecrementStockResponse{}, nil
 }

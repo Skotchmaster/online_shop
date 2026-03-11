@@ -169,6 +169,138 @@ func (x *GetProductsByIDsResponse) GetProducts() []*ProductInfo {
 	return nil
 }
 
+type StockItem struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProductId     string                 `protobuf:"bytes,1,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
+	Quantity      uint32                 `protobuf:"varint,2,opt,name=quantity,proto3" json:"quantity,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StockItem) Reset() {
+	*x = StockItem{}
+	mi := &file_pkg_cataloggrpc_catalog_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StockItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StockItem) ProtoMessage() {}
+
+func (x *StockItem) ProtoReflect() protoreflect.Message {
+	mi := &file_pkg_cataloggrpc_catalog_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StockItem.ProtoReflect.Descriptor instead.
+func (*StockItem) Descriptor() ([]byte, []int) {
+	return file_pkg_cataloggrpc_catalog_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *StockItem) GetProductId() string {
+	if x != nil {
+		return x.ProductId
+	}
+	return ""
+}
+
+func (x *StockItem) GetQuantity() uint32 {
+	if x != nil {
+		return x.Quantity
+	}
+	return 0
+}
+
+type DecrementStockRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*StockItem           `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DecrementStockRequest) Reset() {
+	*x = DecrementStockRequest{}
+	mi := &file_pkg_cataloggrpc_catalog_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DecrementStockRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DecrementStockRequest) ProtoMessage() {}
+
+func (x *DecrementStockRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_pkg_cataloggrpc_catalog_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DecrementStockRequest.ProtoReflect.Descriptor instead.
+func (*DecrementStockRequest) Descriptor() ([]byte, []int) {
+	return file_pkg_cataloggrpc_catalog_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *DecrementStockRequest) GetItems() []*StockItem {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type DecrementStockResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DecrementStockResponse) Reset() {
+	*x = DecrementStockResponse{}
+	mi := &file_pkg_cataloggrpc_catalog_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DecrementStockResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DecrementStockResponse) ProtoMessage() {}
+
+func (x *DecrementStockResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_pkg_cataloggrpc_catalog_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DecrementStockResponse.ProtoReflect.Descriptor instead.
+func (*DecrementStockResponse) Descriptor() ([]byte, []int) {
+	return file_pkg_cataloggrpc_catalog_proto_rawDescGZIP(), []int{5}
+}
+
 var File_pkg_cataloggrpc_catalog_proto protoreflect.FileDescriptor
 
 const file_pkg_cataloggrpc_catalog_proto_rawDesc = "" +
@@ -184,9 +316,17 @@ const file_pkg_cataloggrpc_catalog_proto_rawDesc = "" +
 	"\x05price\x18\x02 \x01(\x03R\x05price\x12\x14\n" +
 	"\x05count\x18\x03 \x01(\rR\x05count\"O\n" +
 	"\x18GetProductsByIDsResponse\x123\n" +
-	"\bproducts\x18\x01 \x03(\v2\x17.catalog.v1.ProductInfoR\bproducts2p\n" +
+	"\bproducts\x18\x01 \x03(\v2\x17.catalog.v1.ProductInfoR\bproducts\"F\n" +
+	"\tStockItem\x12\x1d\n" +
+	"\n" +
+	"product_id\x18\x01 \x01(\tR\tproductId\x12\x1a\n" +
+	"\bquantity\x18\x02 \x01(\rR\bquantity\"D\n" +
+	"\x15DecrementStockRequest\x12+\n" +
+	"\x05items\x18\x01 \x03(\v2\x15.catalog.v1.StockItemR\x05items\"\x18\n" +
+	"\x16DecrementStockResponse2\xc9\x01\n" +
 	"\x0fCatalogInternal\x12]\n" +
-	"\x10GetProductsByIDs\x12#.catalog.v1.GetProductsByIDsRequest\x1a$.catalog.v1.GetProductsByIDsResponseBAZ?github.com/Skotchmaster/online_shop/pkg/cataloggrpc;cataloggrpcb\x06proto3"
+	"\x10GetProductsByIDs\x12#.catalog.v1.GetProductsByIDsRequest\x1a$.catalog.v1.GetProductsByIDsResponse\x12W\n" +
+	"\x0eDecrementStock\x12!.catalog.v1.DecrementStockRequest\x1a\".catalog.v1.DecrementStockResponseBAZ?github.com/Skotchmaster/online_shop/pkg/cataloggrpc;cataloggrpcb\x06proto3"
 
 var (
 	file_pkg_cataloggrpc_catalog_proto_rawDescOnce sync.Once
@@ -200,21 +340,27 @@ func file_pkg_cataloggrpc_catalog_proto_rawDescGZIP() []byte {
 	return file_pkg_cataloggrpc_catalog_proto_rawDescData
 }
 
-var file_pkg_cataloggrpc_catalog_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_pkg_cataloggrpc_catalog_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_pkg_cataloggrpc_catalog_proto_goTypes = []any{
 	(*GetProductsByIDsRequest)(nil),  // 0: catalog.v1.GetProductsByIDsRequest
 	(*ProductInfo)(nil),              // 1: catalog.v1.ProductInfo
 	(*GetProductsByIDsResponse)(nil), // 2: catalog.v1.GetProductsByIDsResponse
+	(*StockItem)(nil),                // 3: catalog.v1.StockItem
+	(*DecrementStockRequest)(nil),    // 4: catalog.v1.DecrementStockRequest
+	(*DecrementStockResponse)(nil),   // 5: catalog.v1.DecrementStockResponse
 }
 var file_pkg_cataloggrpc_catalog_proto_depIdxs = []int32{
 	1, // 0: catalog.v1.GetProductsByIDsResponse.products:type_name -> catalog.v1.ProductInfo
-	0, // 1: catalog.v1.CatalogInternal.GetProductsByIDs:input_type -> catalog.v1.GetProductsByIDsRequest
-	2, // 2: catalog.v1.CatalogInternal.GetProductsByIDs:output_type -> catalog.v1.GetProductsByIDsResponse
-	2, // [2:3] is the sub-list for method output_type
-	1, // [1:2] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	3, // 1: catalog.v1.DecrementStockRequest.items:type_name -> catalog.v1.StockItem
+	0, // 2: catalog.v1.CatalogInternal.GetProductsByIDs:input_type -> catalog.v1.GetProductsByIDsRequest
+	4, // 3: catalog.v1.CatalogInternal.DecrementStock:input_type -> catalog.v1.DecrementStockRequest
+	2, // 4: catalog.v1.CatalogInternal.GetProductsByIDs:output_type -> catalog.v1.GetProductsByIDsResponse
+	5, // 5: catalog.v1.CatalogInternal.DecrementStock:output_type -> catalog.v1.DecrementStockResponse
+	4, // [4:6] is the sub-list for method output_type
+	2, // [2:4] is the sub-list for method input_type
+	2, // [2:2] is the sub-list for extension type_name
+	2, // [2:2] is the sub-list for extension extendee
+	0, // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_pkg_cataloggrpc_catalog_proto_init() }
@@ -228,7 +374,7 @@ func file_pkg_cataloggrpc_catalog_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_pkg_cataloggrpc_catalog_proto_rawDesc), len(file_pkg_cataloggrpc_catalog_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   3,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

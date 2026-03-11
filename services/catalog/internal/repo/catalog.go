@@ -2,6 +2,7 @@ package repo
 
 import (
 	"context"
+	"errors"
 
 	"github.com/Skotchmaster/online_shop/services/catalog/internal/models"
 	"github.com/Skotchmaster/online_shop/services/catalog/internal/transport"
@@ -9,6 +10,8 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
+
+var ErrInsufficientStock = errors.New("insufficient stock")
 
 func (r *GormRepo) GetProductsByIDs(ctx context.Context, ids []uuid.UUID) ([]models.Product, error) {
 	if len(ids) == 0 {
@@ -21,6 +24,32 @@ func (r *GormRepo) GetProductsByIDs(ctx context.Context, ids []uuid.UUID) ([]mod
 	}
 
 	return items, nil
+}
+
+func (r *GormRepo) DecrementStock(ctx context.Context, items map[uuid.UUID]uint) error {
+	if len(items) == 0 {
+		return nil
+	}
+
+	return r.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		for productID, qty := range items {
+			if qty == 0 {
+				continue
+			}
+
+			res := tx.Model(&models.Product{}).
+				Where("id = ? AND count >= ?", productID, qty).
+				Update("count", gorm.Expr("count - ?", qty))
+			if res.Error != nil {
+				return res.Error
+			}
+			if res.RowsAffected == 0 {
+				return ErrInsufficientStock
+			}
+		}
+
+		return nil
+	})
 }
 
 func (r *GormRepo) GetProduct(ctx context.Context, id uuid.UUID) (*models.Product, error) {

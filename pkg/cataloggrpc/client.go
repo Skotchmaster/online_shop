@@ -34,3 +34,7 @@ func (c *Client) Close() error {
 func (c *Client) GetProductsByIDs(ctx context.Context, productIDs []string) (*GetProductsByIDsResponse, error) {
 	return c.client.GetProductsByIDs(ctx, &GetProductsByIDsRequest{ProductIds: productIDs})
 }
+
+func (c *Client) DecrementStock(ctx context.Context, items []*StockItem) (*DecrementStockResponse, error) {
+	return c.client.DecrementStock(ctx, &DecrementStockRequest{Items: items})
+}
