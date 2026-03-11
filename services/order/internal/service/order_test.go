@@ -7,18 +7,22 @@ import (
 
 	"github.com/Skotchmaster/online_shop/pkg/cataloggrpc"
 	"github.com/Skotchmaster/online_shop/services/order/internal/models"
-	"github.com/Skotchmaster/online_shop/services/order/internal/repo"
 	"github.com/Skotchmaster/online_shop/services/order/internal/transport"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"gorm.io/gorm"
 )
 
 type fakeCatalogClient struct {
-	products map[string]*cataloggrpc.ProductInfo
-	err      error
+	products           map[string]*cataloggrpc.ProductInfo
+	err                error
+	incrementCalls     int
+	decrementCalls     int
+	incrementErr       error
+	lastIncrementItems []*cataloggrpc.StockItem
 }
 
 func (f *fakeCatalogClient) GetProductsByIDs(_ context.Context, productIDs []string) (*cataloggrpc.GetProductsByIDsResponse, error) {
@@ -40,6 +44,7 @@ func (f *fakeCatalogClient) DecrementStock(_ context.Context, items []*cataloggr
 	if f.err != nil {
 		return nil, f.err
 	}
+	f.decrementCalls++
 
 	for _, item := range items {
 		product, ok := f.products[item.ProductId]
@@ -55,9 +60,60 @@ func (f *fakeCatalogClient) DecrementStock(_ context.Context, items []*cataloggr
 	return &cataloggrpc.DecrementStockResponse{}, nil
 }
 
+func (f *fakeCatalogClient) IncrementStock(_ context.Context, items []*cataloggrpc.StockItem) (*cataloggrpc.IncrementStockResponse, error) {
+	if f.incrementErr != nil {
+		return nil, f.incrementErr
+	}
+	f.incrementCalls++
+	f.lastIncrementItems = items
+
+	for _, item := range items {
+		if product, ok := f.products[item.ProductId]; ok {
+			product.Count += item.Quantity
+		}
+	}
+
+	return &cataloggrpc.IncrementStockResponse{}, nil
+}
+
+type stubOrderRepo struct {
+	createFn func(ctx context.Context, order *models.Order) (*models.Order, error)
+	getFn    func(ctx context.Context, id uuid.UUID) (*models.Order, error)
+	cancelFn func(ctx context.Context, id uuid.UUID, status models.OrderStatus) (*models.Order, error)
+}
+
+func (s *stubOrderRepo) CreateOrder(ctx context.Context, order *models.Order) (*models.Order, error) {
+	if s.createFn != nil {
+		return s.createFn(ctx, order)
+	}
+	return order, nil
+}
+
+func (s *stubOrderRepo) ListOrders(_ context.Context, _ uuid.UUID, _, _ int) ([]models.Order, error) {
+	return nil, nil
+}
+
+func (s *stubOrderRepo) GetOrder(ctx context.Context, id uuid.UUID) (*models.Order, error) {
+	if s.getFn != nil {
+		return s.getFn(ctx, id)
+	}
+	return nil, gorm.ErrRecordNotFound
+}
+
+func (s *stubOrderRepo) UpdateOrder(_ context.Context, _ uuid.UUID, _ models.OrderStatus, _ models.OrderStatus) (*models.Order, error) {
+	return nil, nil
+}
+
+func (s *stubOrderRepo) CancelOrder(ctx context.Context, id uuid.UUID, status models.OrderStatus) (*models.Order, error) {
+	if s.cancelFn != nil {
+		return s.cancelFn(ctx, id, status)
+	}
+	return nil, nil
+}
+
 func newTestOrderService() *OrderService {
 	return &OrderService{
-		Repo:          &repo.GormRepo{},
+		Repo:          &stubOrderRepo{},
 		CatalogClient: &fakeCatalogClient{products: map[string]*cataloggrpc.ProductInfo{}},
 	}
 }
@@ -138,7 +194,7 @@ func TestOrderService_CreateOrder_CatalogError(t *testing.T) {
 	t.Parallel()
 
 	svc := &OrderService{
-		Repo:          &repo.GormRepo{},
+		Repo:          &stubOrderRepo{},
 		CatalogClient: &fakeCatalogClient{err: errors.New("catalog unavailable")},
 	}
 
@@ -157,7 +213,7 @@ func TestOrderService_CreateOrder_InsufficientStock(t *testing.T) {
 
 	productID := uuid.New()
 	svc := &OrderService{
-		Repo: &repo.GormRepo{},
+		Repo: &stubOrderRepo{},
 		CatalogClient: &fakeCatalogClient{products: map[string]*cataloggrpc.ProductInfo{
 			productID.String(): {ProductId: productID.String(), Price: 100, Count: 1},
 		}},
@@ -171,4 +227,75 @@ func TestOrderService_CreateOrder_InsufficientStock(t *testing.T) {
 	require.Error(t, err)
 	assert.Nil(t, order)
 	assert.ErrorIs(t, err, ErrConflict)
+}
+
+func TestOrderService_CreateOrder_RestoresStockWhenCreateFails(t *testing.T) {
+	t.Parallel()
+
+	productID := uuid.New()
+	catalog := &fakeCatalogClient{products: map[string]*cataloggrpc.ProductInfo{
+		productID.String(): {ProductId: productID.String(), Price: 100, Count: 5},
+	}}
+	svc := &OrderService{
+		Repo: &stubOrderRepo{createFn: func(_ context.Context, _ *models.Order) (*models.Order, error) {
+			return nil, errors.New("db error")
+		}},
+		CatalogClient: catalog,
+	}
+
+	order, err := svc.CreateOrder(context.Background(), transport.CreateOrderRequest{Items: []transport.CreateOrderItem{{
+		ProductID: productID,
+		Quantity:  2,
+	}}}, uuid.New())
+
+	require.Error(t, err)
+	assert.Nil(t, order)
+	assert.Equal(t, uint32(5), catalog.products[productID.String()].Count)
+	assert.Equal(t, 1, catalog.incrementCalls)
+	require.Len(t, catalog.lastIncrementItems, 1)
+	assert.Equal(t, uint32(2), catalog.lastIncrementItems[0].Quantity)
+}
+
+func TestOrderService_CancelOrder_RestoresStock(t *testing.T) {
+	t.Parallel()
+
+	orderID := uuid.New()
+	userID := uuid.New()
+	productID := uuid.New()
+	catalog := &fakeCatalogClient{products: map[string]*cataloggrpc.ProductInfo{
+		productID.String(): {ProductId: productID.String(), Price: 100, Count: 0},
+	}}
+	storedOrder := &models.Order{
+		ID:     orderID,
+		UserID: userID,
+		Status: models.OrderStatusNew,
+		Items: []models.OrderItem{{
+			ProductID: productID,
+			Quantity:  2,
+		}},
+	}
+	svc := &OrderService{
+		Repo: &stubOrderRepo{
+			getFn: func(_ context.Context, id uuid.UUID) (*models.Order, error) {
+				assert.Equal(t, orderID, id)
+				return storedOrder, nil
+			},
+			cancelFn: func(_ context.Context, id uuid.UUID, status models.OrderStatus) (*models.Order, error) {
+				assert.Equal(t, orderID, id)
+				assert.Equal(t, models.OrderStatusNew, status)
+				cancelled := *storedOrder
+				cancelled.Status = models.OrderStatusCancelled
+				return &cancelled, nil
+			},
+		},
+		CatalogClient: catalog,
+	}
+
+	cancelled, err := svc.CancelOrder(context.Background(), orderID, userID)
+
+	require.NoError(t, err)
+	require.NotNil(t, cancelled)
+	assert.Equal(t, models.OrderStatusCancelled, cancelled.Status)
+	assert.Equal(t, uint32(2), catalog.products[productID.String()].Count)
+	assert.Equal(t, 1, catalog.incrementCalls)
 }

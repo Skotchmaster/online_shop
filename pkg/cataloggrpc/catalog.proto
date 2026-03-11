@@ -7,6 +7,7 @@ option go_package = "github.com/Skotchmaster/online_shop/pkg/cataloggrpc;catalog
 service CatalogInternal {
   rpc GetProductsByIDs(GetProductsByIDsRequest) returns (GetProductsByIDsResponse);
   rpc DecrementStock(DecrementStockRequest) returns (DecrementStockResponse);
+  rpc IncrementStock(IncrementStockRequest) returns (IncrementStockResponse);
 }
 
 message GetProductsByIDsRequest {
@@ -33,3 +34,9 @@ message DecrementStockRequest {
 }
 
 message DecrementStockResponse {}
+
+message IncrementStockRequest {
+  repeated StockItem items = 1;
+}
+
+message IncrementStockResponse {}

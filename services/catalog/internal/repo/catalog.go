@@ -52,6 +52,32 @@ func (r *GormRepo) DecrementStock(ctx context.Context, items map[uuid.UUID]uint)
 	})
 }
 
+func (r *GormRepo) IncrementStock(ctx context.Context, items map[uuid.UUID]uint) error {
+	if len(items) == 0 {
+		return nil
+	}
+
+	return r.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		for productID, qty := range items {
+			if qty == 0 {
+				continue
+			}
+
+			res := tx.Model(&models.Product{}).
+				Where("id = ?", productID).
+				Update("count", gorm.Expr("count + ?", qty))
+			if res.Error != nil {
+				return res.Error
+			}
+			if res.RowsAffected == 0 {
+				return gorm.ErrRecordNotFound
+			}
+		}
+
+		return nil
+	})
+}
+
 func (r *GormRepo) GetProduct(ctx context.Context, id uuid.UUID) (*models.Product, error) {
 	product := models.Product{}
 	if err := r.DB.WithContext(ctx).Where("ID=?", id).First(&product).Error; err != nil {

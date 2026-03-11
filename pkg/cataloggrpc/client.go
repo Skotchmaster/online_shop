@@ -38,3 +38,7 @@ func (c *Client) GetProductsByIDs(ctx context.Context, productIDs []string) (*Ge
 func (c *Client) DecrementStock(ctx context.Context, items []*StockItem) (*DecrementStockResponse, error) {
 	return c.client.DecrementStock(ctx, &DecrementStockRequest{Items: items})
 }
+
+func (c *Client) IncrementStock(ctx context.Context, items []*StockItem) (*IncrementStockResponse, error) {
+	return c.client.IncrementStock(ctx, &IncrementStockRequest{Items: items})
+}

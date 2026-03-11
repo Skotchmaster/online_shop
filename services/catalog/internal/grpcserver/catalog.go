@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"gorm.io/gorm"
 )
 
 type CatalogInternal struct {
@@ -74,4 +75,33 @@ func (s *CatalogInternal) DecrementStock(ctx context.Context, req *cataloggrpc.D
 	}
 
 	return &cataloggrpc.DecrementStockResponse{}, nil
+}
+
+func (s *CatalogInternal) IncrementStock(ctx context.Context, req *cataloggrpc.IncrementStockRequest) (*cataloggrpc.IncrementStockResponse, error) {
+	if req == nil || len(req.Items) == 0 {
+		return nil, status.Error(codes.InvalidArgument, "items is required")
+	}
+
+	items := make(map[uuid.UUID]uint, len(req.Items))
+	for _, item := range req.Items {
+		if item == nil || item.ProductId == "" || item.Quantity == 0 {
+			return nil, status.Error(codes.InvalidArgument, "product_id and quantity are required")
+		}
+
+		productID, err := uuid.Parse(item.ProductId)
+		if err != nil {
+			return nil, status.Error(codes.InvalidArgument, "invalid product id")
+		}
+
+		items[productID] += uint(item.Quantity)
+	}
+
+	if err := s.Repo.IncrementStock(ctx, items); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, status.Error(codes.NotFound, "product not found")
+		}
+		return nil, status.Error(codes.Internal, "failed to increment stock")
+	}
+
+	return &cataloggrpc.IncrementStockResponse{}, nil
 }

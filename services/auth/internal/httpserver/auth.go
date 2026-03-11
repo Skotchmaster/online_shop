@@ -47,7 +47,6 @@ func (h *AuthHTTP) Register(c echo.Context) error {
 	})
 }
 
-
 func (h *AuthHTTP) Login(c echo.Context) error {
 	ctx := c.Request().Context()
 	l := logging.FromContext(ctx).With("handler", "auth_login")
@@ -64,11 +63,11 @@ func (h *AuthHTTP) Login(c echo.Context) error {
 
 	res, err := h.Svc.Login(ctx, req.Username, req.Password)
 	if err != nil {
-		if errors.Is(err, service.ErrUnauthorized){
+		if errors.Is(err, service.ErrUnauthorized) {
 			l.Warn("login_failed", "status", 401, "reason", "invalid username or password", "error", err)
 			return echo.NewHTTPError(http.StatusUnauthorized, "invalid username or password")
-		}else {
-			if errors.Is(err, service.ErrValidation){
+		} else {
+			if errors.Is(err, service.ErrValidation) {
 				l.Warn("login_failed", "status", 400, "reason", "validation error", "error", err)
 				return echo.NewHTTPError(http.StatusBadRequest, "validation error")
 			}
@@ -91,31 +90,31 @@ func (h *AuthHTTP) Login(c echo.Context) error {
 }
 
 func (h *AuthHTTP) LogOut(c echo.Context) error {
-    ctx := c.Request().Context()
-    l := logging.FromContext(ctx).With("handler", "auth_logout")
+	ctx := c.Request().Context()
+	l := logging.FromContext(ctx).With("handler", "auth_logout")
 
-    var refreshTokenValue string
-    
-    refreshCookie, err := c.Cookie("refreshToken")
-    if err == nil && refreshCookie != nil {
-        refreshTokenValue = refreshCookie.Value
-    }
+	var refreshTokenValue string
 
-    if err := h.Svc.LogOut(ctx, refreshTokenValue); err != nil {
-        c.SetCookie(jwthelp.DeleteCookie("refreshToken", "/"))
-        c.SetCookie(jwthelp.DeleteCookie("accessToken", "/"))
-        
-        l.Error("logout_failed", "status", 500, "reason", "internal error", "error", err)
-        return echo.NewHTTPError(http.StatusInternalServerError, "internal error")
-    }
+	refreshCookie, err := c.Cookie("refreshToken")
+	if err == nil && refreshCookie != nil {
+		refreshTokenValue = refreshCookie.Value
+	}
 
-    c.SetCookie(jwthelp.DeleteCookie("refreshToken", "/"))
-    c.SetCookie(jwthelp.DeleteCookie("accessToken", "/"))
+	if err := h.Svc.LogOut(ctx, refreshTokenValue); err != nil {
+		c.SetCookie(jwthelp.DeleteCookie("refreshToken", "/"))
+		c.SetCookie(jwthelp.DeleteCookie("accessToken", "/"))
 
-    l.Info("logout_successful")
-    return c.JSON(http.StatusOK, echo.Map{
-        "message": "logged out",
-    })
+		l.Error("logout_failed", "status", 500, "reason", "internal error", "error", err)
+		return echo.NewHTTPError(http.StatusInternalServerError, "internal error")
+	}
+
+	c.SetCookie(jwthelp.DeleteCookie("refreshToken", "/"))
+	c.SetCookie(jwthelp.DeleteCookie("accessToken", "/"))
+
+	l.Info("logout_successful")
+	return c.JSON(http.StatusOK, echo.Map{
+		"message": "logged out",
+	})
 }
 
 func (h *AuthHTTP) Refresh(c echo.Context) error {
@@ -135,7 +134,7 @@ func (h *AuthHTTP) Refresh(c echo.Context) error {
 		if errors.Is(err, service.ErrInvalidRefreshToken) {
 			l.Warn("refresh_failed", "status", 401, "reason", "refresh failed", "error", err)
 			return echo.NewHTTPError(http.StatusUnauthorized, "refresh failed")
-		} 
+		}
 		l.Error("refresh_failed", "status", 500, "reason", "internal error", "error", err)
 		return echo.NewHTTPError(http.StatusInternalServerError, "internal error")
 	}
@@ -146,6 +145,7 @@ func (h *AuthHTTP) Refresh(c echo.Context) error {
 	c.SetCookie(refreshCookie)
 
 	l.Info("refresh_successful")
-	return c.JSON(http.StatusOK, res)
+	return c.JSON(http.StatusOK, echo.Map{
+		"message": "tokens refreshed",
+	})
 }
- 
