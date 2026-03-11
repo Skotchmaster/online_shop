@@ -280,6 +280,13 @@ http://localhost:8080
 - включена проверка same-origin;
 - login/register/refresh и health endpoints исключены из проверки через `SkipPaths`.
 
+Локальная проверка mutating-запросов через Postman:
+
+- сначала выполнить `GET` через `gateway`, чтобы получить cookie `XSRF-TOKEN`, например `GET /api/v1/catalog/products`;
+- для `POST`, `PATCH`, `PUT`, `DELETE` отправлять cookie `XSRF-TOKEN` обратно и дублировать его значение в header `X-CSRF-Token`;
+- для JSON-body указывать `Content-Type: application/json` и `Origin`;
+- для защищенных маршрутов сначала пройти `login`, далее access и refres токены автоматически будут подставляться в куки.
+
 ## Надежность и производительность
 
 В проекте уже есть несколько практичных решений, которые важны для backend разработки.
@@ -310,3 +317,9 @@ HTTP/gRPC слой:
 
 - запускает `go vet` отдельно для `gateway`, `pkg`, `services/auth`, `services/cart`, `services/catalog`, `services/order`;
 - запускает тесты через `docker compose --env-file .env.example run --rm tests`.
+
+## Ограничения текущей версии
+
+- создание заказа и списание остатков между `order` и `catalog` пока не образуют распределенную транзакцию;
+- если `catalog` успешно уменьшит stock, а `order` после этого не сохранит заказ, остатки уже останутся уменьшенными;
+- это осознанный техдолг текущей версии; для production-ready решения здесь планирую добавить outbox-подход.

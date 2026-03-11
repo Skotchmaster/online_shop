@@ -41,7 +41,6 @@ func main() {
 	e.Use(echomw.Recover())
 	e.Use(echomw.RequestID())
 	e.Use(loggingmw.RequestLogger(logger))
-	e.Use(echomw.CORS())
 
 	gormRepo := repo.GormRepo{
 		DB:            db,

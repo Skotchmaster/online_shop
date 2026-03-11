@@ -1,9 +1,6 @@
 package config
 
-import (
-	"log"
-	"os"
-)
+import pkgconfig "github.com/Skotchmaster/online_shop/pkg/config"
 
 type Config struct {
 	ListenAddr string
@@ -14,27 +11,17 @@ type Config struct {
 	SearchURL  string
 }
 
-func getenv(k, def string) string {
-	if v := os.Getenv(k); v != "" {
-		return v
-	}
-	return def
-}
-
-func must(v string, name string) string {
-	if v == "" {
-		log.Fatalf("missing required env %s", name)
-	}
-	return v
-}
-
 func Load() *Config {
 	cfg := &Config{
-		ListenAddr: getenv("GATEWAY_ADDR", ":8080"),
-		AuthURL:    must(os.Getenv("AUTH_URL"), "AUTH_URL"),
-		CatalogURL: must(os.Getenv("CATALOG_URL"), "CATALOG_URL"),
-		CartURL:    must(os.Getenv("CART_URL"), "CART_URL"),
-		OrderURL:   must(os.Getenv("ORDER_URL"), "ORDER_URL"),
+		ListenAddr: pkgconfig.EnvDefault("GATEWAY_ADDR", ":8080"),
+		AuthURL:    pkgconfig.EnvDefault("AUTH_URL", ""),
+		CatalogURL: pkgconfig.EnvDefault("CATALOG_URL", ""),
+		CartURL:    pkgconfig.EnvDefault("CART_URL", ""),
+		OrderURL:   pkgconfig.EnvDefault("ORDER_URL", ""),
 	}
+	pkgconfig.MustNonEmpty(cfg.AuthURL, "AUTH_URL")
+	pkgconfig.MustNonEmpty(cfg.CatalogURL, "CATALOG_URL")
+	pkgconfig.MustNonEmpty(cfg.CartURL, "CART_URL")
+	pkgconfig.MustNonEmpty(cfg.OrderURL, "ORDER_URL")
 	return cfg
 }

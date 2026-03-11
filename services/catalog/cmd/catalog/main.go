@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -21,7 +22,7 @@ import (
 	"github.com/Skotchmaster/online_shop/pkg/logging"
 	loggingmw "github.com/Skotchmaster/online_shop/pkg/middleware/logging"
 
-	catalogcfg "github.com/Skotchmaster/online_shop/services/catalog/internal/config"
+	"github.com/Skotchmaster/online_shop/services/catalog/internal/config"
 	"github.com/Skotchmaster/online_shop/services/catalog/internal/grpcserver"
 	"github.com/Skotchmaster/online_shop/services/catalog/internal/httpserver"
 	"github.com/Skotchmaster/online_shop/services/catalog/internal/repo"
@@ -29,7 +30,7 @@ import (
 )
 
 func main() {
-	cfg := catalogcfg.Load()
+	cfg := config.Load()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	db, err := pkgdb.Open(ctx, cfg.DatabaseURL)
@@ -50,7 +51,6 @@ func main() {
 	e.Use(echomw.Recover())
 	e.Use(echomw.RequestID())
 	e.Use(loggingmw.RequestLogger(logger))
-	e.Use(echomw.CORS())
 
 	authclient, err := authgrpc.NewClient(cfg.AuthGRPCAddr)
 	if err != nil {
@@ -60,7 +60,7 @@ func main() {
 
 	httpserver.Register(e, &httpserver.Deps{
 		CatalogHandler: handler,
-		JWTSecret:      cfg.JWTAccessSecret,
+		JWTSecret:      cfg.JWTSecret,
 		AuthClient:     authclient,
 	})
 
@@ -73,7 +73,7 @@ func main() {
 	cataloggrpc.RegisterCatalogInternalServer(grpcServer, grpcHandler)
 
 	srv := &http.Server{
-		Addr:              ":" + os.Getenv("SERVER_PORT"),
+		Addr:              ":" + strconv.Itoa(cfg.ServerPort),
 		Handler:           e,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,

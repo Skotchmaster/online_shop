@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -44,7 +45,6 @@ func main() {
 	e.Use(echomw.Recover())
 	e.Use(echomw.RequestID())
 	e.Use(loggingmw.RequestLogger(logger))
-	e.Use(echomw.CORS())
 
 	authclient, err := authgrpc.NewClient(cfg.AuthGRPCAddr)
 	if err != nil {
@@ -63,12 +63,12 @@ func main() {
 
 	httpserver.Register(e, &httpserver.Deps{
 		OrderHandler: handler,
-		JWTSecret:    cfg.JWTAccessSecret,
+		JWTSecret:    cfg.JWTSecret,
 		AuthClient:   authclient,
 	})
 
 	srv := &http.Server{
-		Addr:              ":" + os.Getenv("SERVER_PORT"),
+		Addr:              ":" + strconv.Itoa(cfg.ServerPort),
 		Handler:           e,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,
