@@ -3,36 +3,45 @@ package main
 import (
 	"context"
 	"log"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/Skotchmaster/online_shop/pkg/authgrpc"
+	pkgdb "github.com/Skotchmaster/online_shop/pkg/db"
+	"github.com/Skotchmaster/online_shop/pkg/logging"
+	loggingmw "github.com/Skotchmaster/online_shop/pkg/middleware/logging"
 	"github.com/Skotchmaster/online_shop/services/auth/internal/config"
 	"github.com/Skotchmaster/online_shop/services/auth/internal/grpcserver"
 	"github.com/Skotchmaster/online_shop/services/auth/internal/httpserver"
 	"github.com/Skotchmaster/online_shop/services/auth/internal/repo"
 	"github.com/Skotchmaster/online_shop/services/auth/internal/service"
 	"github.com/labstack/echo/v4"
+	echomw "github.com/labstack/echo/v4/middleware"
 	"google.golang.org/grpc"
 )
 
 func main() {
 	cfg := config.Load()
-
-	e := echo.New()
-	e.Server.ReadTimeout = 10 * time.Second
-	e.Server.WriteTimeout = 15 * time.Second
-	e.Server.ReadHeaderTimeout = 3 * time.Second
+	logger := logging.New(os.Getenv("LOG_LEVEL")).With("service", cfg.ServiceName)
+	slog.SetDefault(logger)
 
 	initCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	db, err := config.InitDB(initCtx)
+	db, err := pkgdb.Open(initCtx, cfg.DatabaseURL)
 	cancel()
 	if err != nil {
 		log.Fatalf("db init error: %v", err)
 	}
+
+	e := echo.New()
+	e.Use(echomw.Recover())
+	e.Use(echomw.RequestID())
+	e.Use(loggingmw.RequestLogger(logger))
+	e.Use(echomw.CORS())
 
 	gormRepo := repo.GormRepo{
 		DB:            db,
@@ -62,9 +71,18 @@ func main() {
 	grpcSrv := grpc.NewServer()
 	authgrpc.RegisterAuthInternalServer(grpcSrv, grpcHandler)
 
+	httpSrv := &http.Server{
+		Addr:              cfg.AuthURL,
+		Handler:           e,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		ReadHeaderTimeout: 3 * time.Second,
+	}
+
 	go func() {
-		if err := e.Start(cfg.AuthURL); err != nil && err != http.ErrServerClosed {
-			log.Fatalf("echo start: %v", err)
+		logger.Info("http server listening", "addr", httpSrv.Addr)
+		if err := httpSrv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatalf("http serve: %v", err)
 		}
 	}()
 
@@ -75,16 +93,21 @@ func main() {
 	}()
 
 	stop := make(chan os.Signal, 1)
-	signal.Notify(stop, os.Interrupt)
+	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
 	<-stop
-	log.Println("Shutting down server...")
+	logger.Info("shutting down auth service")
 
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer shutdownCancel()
 
-	if err := e.Shutdown(shutdownCtx); err != nil {
-		log.Printf("echo shutdown: %v", err)
+	if err := httpSrv.Shutdown(shutdownCtx); err != nil {
+		log.Printf("http shutdown: %v", err)
 	}
 	grpcSrv.GracefulStop()
-	log.Println("Server stopped")
+
+	if sqlDB, err := db.DB(); err == nil {
+		_ = sqlDB.Close()
+	}
+
+	logger.Info("auth service stopped")
 }

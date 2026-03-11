@@ -10,7 +10,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/joho/godotenv"
 	"github.com/labstack/echo/v4"
 	echomw "github.com/labstack/echo/v4/middleware"
 
@@ -27,10 +26,6 @@ import (
 )
 
 func main() {
-	if err := godotenv.Load("services/order/.env"); err != nil {
-		log.Printf("warning: could not load .env: %v", err)
-	}
-
 	cfg := config.Load()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -85,7 +80,7 @@ func main() {
 	}
 
 	go func() {
-		log.Printf("order service listening on %s", srv.Addr)
+		logger.Info("http server listening", "addr", srv.Addr)
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Fatalf("listen: %v", err)
 		}
@@ -94,6 +89,7 @@ func main() {
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
 	<-stop
+	logger.Info("shutting down order service")
 
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer shutdownCancel()
@@ -104,5 +100,5 @@ func main() {
 		_ = sqlDB.Close()
 	}
 
-	log.Println("order service stopped")
+	logger.Info("order service stopped")
 }
