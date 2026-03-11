@@ -12,6 +12,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 type fakeCatalogClient struct {
@@ -32,6 +34,25 @@ func (f *fakeCatalogClient) GetProductsByIDs(_ context.Context, productIDs []str
 	}
 
 	return resp, nil
+}
+
+func (f *fakeCatalogClient) DecrementStock(_ context.Context, items []*cataloggrpc.StockItem) (*cataloggrpc.DecrementStockResponse, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+
+	for _, item := range items {
+		product, ok := f.products[item.ProductId]
+		if !ok || product.Count < item.Quantity {
+			return nil, status.Error(codes.FailedPrecondition, "insufficient stock")
+		}
+	}
+
+	for _, item := range items {
+		f.products[item.ProductId].Count -= item.Quantity
+	}
+
+	return &cataloggrpc.DecrementStockResponse{}, nil
 }
 
 func newTestOrderService() *OrderService {

@@ -13,6 +13,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
@@ -34,6 +36,21 @@ func (f *fakeCatalogClient) GetProductsByIDs(_ context.Context, productIDs []str
 		}
 	}
 	return resp, nil
+}
+
+func (f *fakeCatalogClient) DecrementStock(_ context.Context, items []*cataloggrpc.StockItem) (*cataloggrpc.DecrementStockResponse, error) {
+	for _, item := range items {
+		product, ok := f.products[item.ProductId]
+		if !ok || product.Count < item.Quantity {
+			return nil, status.Error(codes.FailedPrecondition, "insufficient stock")
+		}
+	}
+
+	for _, item := range items {
+		f.products[item.ProductId].Count -= item.Quantity
+	}
+
+	return &cataloggrpc.DecrementStockResponse{}, nil
 }
 
 func newIntegrationEnv(t *testing.T) *integrationEnv {
@@ -167,6 +184,34 @@ func TestOrderService_CreateOrder_InsufficientStock(t *testing.T) {
 		}},
 	}, userID)
 
+	require.Error(t, err)
+	assert.Nil(t, created)
+	assert.ErrorIs(t, err, service.ErrConflict)
+}
+
+func TestOrderService_CreateOrder_DecrementsStock(t *testing.T) {
+	env := newIntegrationEnv(t)
+	ctx := context.Background()
+	userID := uuid.New()
+	productID := uuid.MustParse("11111111-1111-1111-1111-111111111111")
+
+	env.svc.CatalogClient = &fakeCatalogClient{products: map[string]*cataloggrpc.ProductInfo{
+		productID.String(): {
+			ProductId: productID.String(),
+			Price:     100,
+			Count:     1,
+		},
+	}}
+
+	created, err := env.svc.CreateOrder(ctx, transport.CreateOrderRequest{
+		Items: []transport.CreateOrderItem{{ProductID: productID, Quantity: 1}},
+	}, userID)
+	require.NoError(t, err)
+	require.NotNil(t, created)
+
+	created, err = env.svc.CreateOrder(ctx, transport.CreateOrderRequest{
+		Items: []transport.CreateOrderItem{{ProductID: productID, Quantity: 1}},
+	}, userID)
 	require.Error(t, err)
 	assert.Nil(t, created)
 	assert.ErrorIs(t, err, service.ErrConflict)

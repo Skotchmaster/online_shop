@@ -12,7 +12,6 @@ type Config struct {
 	CartURL    string
 	OrderURL   string
 	SearchURL  string
-	JWTSecret  []byte
 }
 
 func getenv(k, def string) string {
@@ -36,7 +35,6 @@ func Load() *Config {
 		CatalogURL: must(os.Getenv("CATALOG_URL"), "CATALOG_URL"),
 		CartURL:    must(os.Getenv("CART_URL"), "CART_URL"),
 		OrderURL:   must(os.Getenv("ORDER_URL"), "ORDER_URL"),
-		JWTSecret:  []byte(must(os.Getenv("JWT_SECRET"), "JWT_SECRET")),
 	}
 	return cfg
 }

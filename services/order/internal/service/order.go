@@ -49,6 +49,7 @@ type OrderService struct {
 
 type CatalogProductReader interface {
 	GetProductsByIDs(ctx context.Context, productIDs []string) (*cataloggrpc.GetProductsByIDsResponse, error)
+	DecrementStock(ctx context.Context, items []*cataloggrpc.StockItem) (*cataloggrpc.DecrementStockResponse, error)
 }
 
 func (svc *OrderService) CreateOrder(ctx context.Context, req transport.CreateOrderRequest, userID uuid.UUID) (*models.Order, error) {
@@ -59,6 +60,7 @@ func (svc *OrderService) CreateOrder(ctx context.Context, req transport.CreateOr
 	var total int64
 	var items []models.OrderItem
 	productIDs := make([]string, 0, len(req.Items))
+	stockItems := make(map[uuid.UUID]uint32, len(req.Items))
 
 	for i := range req.Items {
 		if req.Items[i].ProductID == uuid.Nil {
@@ -69,6 +71,7 @@ func (svc *OrderService) CreateOrder(ctx context.Context, req transport.CreateOr
 		}
 
 		productIDs = append(productIDs, req.Items[i].ProductID.String())
+		stockItems[req.Items[i].ProductID] += uint32(req.Items[i].Quantity)
 	}
 
 	if svc.CatalogClient == nil {
@@ -117,6 +120,24 @@ func (svc *OrderService) CreateOrder(ctx context.Context, req transport.CreateOr
 
 		total += lineTotal
 		items = append(items, item)
+	}
+
+	decrementItems := make([]*cataloggrpc.StockItem, 0, len(stockItems))
+	for productID, qty := range stockItems {
+		decrementItems = append(decrementItems, &cataloggrpc.StockItem{
+			ProductId: productID.String(),
+			Quantity:  qty,
+		})
+	}
+
+	if _, err := svc.CatalogClient.DecrementStock(ctx, decrementItems); err != nil {
+		if status.Code(err) == codes.FailedPrecondition {
+			return nil, fmt.Errorf("%w: insufficient stock", ErrConflict)
+		}
+		if status.Code(err) == codes.InvalidArgument {
+			return nil, fmt.Errorf("%w: invalid product ids", ErrValidation)
+		}
+		return nil, fmt.Errorf("%w: stock decrement failed", ErrInternal)
 	}
 
 	order := &models.Order{
